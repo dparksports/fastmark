@@ -98,9 +98,11 @@ dotnet build dotnet/Fastmark.App/Fastmark.App.csproj -c Release
 Benchmarks: `fastmark --bench-gen 102400 > big.md && fastmark --bench big.md`
 (classic).
 
-## License
+---
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Copyright © 2026 Dan Park.
+Released under the [Apache License 2.0](LICENSE).
+Made with ❤️ in California.
 
 [pulldown-cmark]: https://crates.io/crates/pulldown-cmark
 [bench job]: https://github.com/dparksports/fastmark/actions
