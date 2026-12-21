@@ -21,7 +21,10 @@ scroll at native speed, and the app stays out of the way.
   a single ~3 MB executable that idles at ~12 MB of RAM, and builds on
   Windows, Linux, and macOS.
 
-Both ship in [every release](https://github.com/dparksports/fastmark/releases).
+Both ship in [every release](https://github.com/dparksports/fastmark/releases) as
+Windows x64 zips: `fastmark-windows-x64.zip` (classic) and
+`fastmark-native-windows-x64.zip` (native shell). For Linux and macOS, build the
+classic edition from source.
 
 ## How it stays fast
 
@@ -87,7 +90,7 @@ samples/                 demo + bench documents
 ## Building
 
 ```bash
-# classic (any platform)
+# classic (any platform; Rust 1.82 or newer)
 cargo build --release            # → target/release/fastmark(.exe)
 
 # native (Windows, .NET 10 SDK)
