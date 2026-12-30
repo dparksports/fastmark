@@ -11,12 +11,6 @@ enum AppearancePreference: String {
     case dark = "dark"
 }
 
-enum TableWidthMode: String {
-    case auto = "auto"
-    case wide = "wide"
-    case column = "column"
-}
-
 /// Persistent user preferences stored in `UserDefaults`.
 final class AppSettings {
     static let shared = AppSettings()
@@ -32,7 +26,6 @@ final class AppSettings {
         static let lastFile = "state.lastFile"
         static let showSidebar = "ui.showSidebar"
         static let showOutline = "ui.showOutline"
-        static let tableWidthMode = "reading.tableWidthMode"
     }
 
     var zoom: CGFloat {
@@ -90,18 +83,6 @@ final class AppSettings {
     var showOutline: Bool {
         get { defaults.object(forKey: Key.showOutline) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.showOutline) }
-    }
-
-    var tableWidthMode: TableWidthMode {
-        get {
-            guard let raw = defaults.string(forKey: Key.tableWidthMode),
-                  let mode = TableWidthMode(rawValue: raw) else { return .auto }
-            return mode
-        }
-        set {
-            defaults.set(newValue.rawValue, forKey: Key.tableWidthMode)
-            postChange()
-        }
     }
 
     func applyAppearance() {

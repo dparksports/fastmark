@@ -182,11 +182,7 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
     }
 
     @objc private func settingsDidChange() {
-        documentView.applySettings(
-            zoom: AppSettings.shared.zoom,
-            fontStyle: AppSettings.shared.fontStyle,
-            tableWidthMode: AppSettings.shared.tableWidthMode
-        )
+        documentView.applySettings(zoom: AppSettings.shared.zoom, fontStyle: AppSettings.shared.fontStyle)
     }
 
     // MARK: FindBarViewDelegate

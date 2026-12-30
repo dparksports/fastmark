@@ -18,11 +18,7 @@ final class MarkdownDocumentView: NSView {
     private var theme = MarkdownTheme(zoom: AppSettings.shared.zoom, fontStyle: AppSettings.shared.fontStyle)
     private var lastColumnWidth: CGFloat = 0
     private var lastAvailableWidth: CGFloat = 0
-    private var tableWidthMode: TableWidthMode = AppSettings.shared.tableWidthMode
-    private var tableOverrides: [Int: Bool] = [:]
     private var tableScrollOffsets: [Int: CGFloat] = [:]
-    private var hoveredTableBlock: Int?
-    private var trackingArea: NSTrackingArea?
 
     // Find state
     private var findQuery: String?
@@ -46,9 +42,7 @@ final class MarkdownDocumentView: NSView {
         imageCache.clear()
         findHitBlocks.removeAll()
         activeFindBlock = nil
-        tableOverrides.removeAll()
         tableScrollOffsets.removeAll()
-        hoveredTableBlock = nil
 
         guard let doc else {
             positionIndex = PositionIndex(count: 0)
@@ -70,14 +64,9 @@ final class MarkdownDocumentView: NSView {
         needsDisplay = true
     }
 
-    func applySettings(zoom: CGFloat, fontStyle: ReadingFontStyle, tableWidthMode: TableWidthMode = AppSettings.shared.tableWidthMode) {
+    func applySettings(zoom: CGFloat, fontStyle: ReadingFontStyle) {
         let anchorBlock = topVisibleBlockIndex()
         theme = MarkdownTheme(zoom: zoom, fontStyle: fontStyle)
-        if self.tableWidthMode != tableWidthMode {
-            self.tableWidthMode = tableWidthMode
-            tableOverrides.removeAll()
-            tableScrollOffsets.removeAll()
-        }
         layoutCache.clear()
         recomputeEstimates(resetMeasured: true)
         updateCanvasHeight()
@@ -177,87 +166,6 @@ final class MarkdownDocumentView: NSView {
         }
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let existing = trackingArea {
-            removeTrackingArea(existing)
-        }
-        let area = NSTrackingArea(
-            rect: .zero,
-            options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        )
-        addTrackingArea(area)
-        trackingArea = area
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        let pt = convert(event.locationInWindow, from: nil)
-        let hitTable = tableBlock(at: pt)
-        if hitTable != hoveredTableBlock {
-            hoveredTableBlock = hitTable
-            needsDisplay = true
-        }
-        if let idx = hitTable,
-           let rect = tableRect(for: idx),
-           currentAvailableWidth() > currentColumnWidth() + 24,
-           MarkdownBlockRenderer.tablePillRect(for: rect, zoom: theme.zoom).contains(pt) {
-            NSCursor.pointingHand.set()
-        } else {
-            NSCursor.arrow.set()
-        }
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        if hoveredTableBlock != nil {
-            hoveredTableBlock = nil
-            NSCursor.arrow.set()
-            needsDisplay = true
-        }
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        let pt = convert(event.locationInWindow, from: nil)
-        if let idx = tableBlock(at: pt),
-           let rect = tableRect(for: idx),
-           currentAvailableWidth() > currentColumnWidth() + 24,
-           MarkdownBlockRenderer.tablePillRect(for: rect, zoom: theme.zoom).contains(pt),
-           let doc = document {
-            let colW = currentColumnWidth()
-            let availW = currentAvailableWidth()
-            let currentLayout = layoutCache.get(idx) ?? MarkdownBlockRenderer.buildLayout(
-                doc: doc,
-                blockIndex: idx,
-                columnWidth: colW,
-                availableWidth: availW,
-                tableWidthMode: tableWidthMode,
-                tableOverrideExpanded: tableOverrides[idx],
-                theme: theme
-            )
-            let nextExpanded = !currentLayout.isTableExpanded
-            tableOverrides[idx] = nextExpanded
-            tableScrollOffsets[idx] = 0
-            let rebuilt = MarkdownBlockRenderer.buildLayout(
-                doc: doc,
-                blockIndex: idx,
-                columnWidth: colW,
-                availableWidth: availW,
-                tableWidthMode: tableWidthMode,
-                tableOverrideExpanded: nextExpanded,
-                theme: theme,
-                findQuery: findHitBlocks.contains(idx) ? findQuery : nil,
-                activeFindInBlock: activeFindBlock == idx
-            )
-            layoutCache.set(rebuilt)
-            positionIndex.setMeasured(idx, height: rebuilt.contentHeight)
-            updateCanvasHeight()
-            needsDisplay = true
-            return
-        }
-        super.mouseDown(with: event)
-    }
-
     override func scrollWheel(with event: NSEvent) {
         if abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) && abs(event.scrollingDeltaX) > 0.1 {
             let pt = convert(event.locationInWindow, from: nil)
@@ -326,7 +234,6 @@ final class MarkdownDocumentView: NSView {
 
         let colW = currentColumnWidth()
         let availW = currentAvailableWidth()
-        let canToggleTables = availW > colW + 24
         let topPad = theme.verticalPadding
 
         let queryMinY = max(0, dirtyRect.minY - topPad - 200)
@@ -354,8 +261,6 @@ final class MarkdownDocumentView: NSView {
                     blockIndex: idx,
                     columnWidth: colW,
                     availableWidth: availW,
-                    tableWidthMode: tableWidthMode,
-                    tableOverrideExpanded: tableOverrides[idx],
                     theme: theme,
                     findQuery: q,
                     activeFindInBlock: isActive
@@ -380,9 +285,7 @@ final class MarkdownDocumentView: NSView {
                 theme: theme,
                 imageCache: imageCache,
                 docURL: doc.url,
-                tableScrollOffsetX: tableScrollOffsets[idx] ?? 0,
-                isTableHovered: hoveredTableBlock == idx,
-                canToggleTableWidth: canToggleTables
+                tableScrollOffsetX: tableScrollOffsets[idx] ?? 0
             ) { [weak self] in
                 self?.needsDisplay = true
             }

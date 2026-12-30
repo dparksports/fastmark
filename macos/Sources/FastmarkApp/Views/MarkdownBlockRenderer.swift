@@ -21,7 +21,6 @@ final class RenderedBlockLayout {
     let tableRowHeights: [CGFloat]
     let tableColWidths: [CGFloat]
     let tableContentWidth: CGFloat
-    let isTableExpanded: Bool
     let imageAlt: String
     let imageURL: String
     let imageSize: CGSize
@@ -43,7 +42,6 @@ final class RenderedBlockLayout {
         tableRowHeights: [CGFloat] = [],
         tableColWidths: [CGFloat] = [],
         tableContentWidth: CGFloat = 0,
-        isTableExpanded: Bool = false,
         imageAlt: String = "",
         imageURL: String = "",
         imageSize: CGSize = .zero
@@ -64,7 +62,6 @@ final class RenderedBlockLayout {
         self.tableRowHeights = tableRowHeights
         self.tableColWidths = tableColWidths
         self.tableContentWidth = tableContentWidth
-        self.isTableExpanded = isTableExpanded
         self.imageAlt = imageAlt
         self.imageURL = imageURL
         self.imageSize = imageSize
@@ -224,8 +221,6 @@ enum MarkdownBlockRenderer {
         blockIndex: Int,
         columnWidth: CGFloat,
         availableWidth: CGFloat = 0,
-        tableWidthMode: TableWidthMode = .auto,
-        tableOverrideExpanded: Bool? = nil,
         theme: MarkdownTheme,
         findQuery: String? = nil,
         activeFindInBlock: Bool = false
@@ -273,25 +268,7 @@ enum MarkdownBlockRenderer {
                 }
             }
             let naturalTotalW = naturalColWidths.reduce(0, +)
-
-            let displayW: CGFloat
-            let expanded: Bool
-            if let override = tableOverrideExpanded {
-                expanded = override
-                displayW = override ? maxTableW : width
-            } else {
-                switch tableWidthMode {
-                case .wide:
-                    displayW = maxTableW
-                    expanded = maxTableW > width + 4
-                case .column:
-                    displayW = width
-                    expanded = false
-                case .auto:
-                    displayW = min(maxTableW, max(width, naturalTotalW))
-                    expanded = displayW > width + 4
-                }
-            }
+            let displayW = min(maxTableW, max(width, naturalTotalW))
 
             // If naturalTotalW exceeds displayW (e.g. 10+ columns), allow horizontal pan over contentW
             let minReadableTotalW = CGFloat(numCols) * (100 * theme.zoom)
@@ -331,8 +308,7 @@ enum MarkdownBlockRenderer {
                 table: table,
                 tableRowHeights: rowHeights,
                 tableColWidths: colWidths,
-                tableContentWidth: colWidths.reduce(0, +),
-                isTableExpanded: expanded
+                tableContentWidth: colWidths.reduce(0, +)
             )
 
         case .code:
@@ -632,13 +608,6 @@ enum MarkdownBlockRenderer {
         }
     }
 
-    static func tablePillRect(for blockRect: CGRect, zoom: CGFloat) -> CGRect {
-        let w: CGFloat = 62 * zoom
-        let h: CGFloat = 22 * zoom
-        let pad: CGFloat = 8 * zoom
-        return CGRect(x: blockRect.maxX - w - pad, y: blockRect.minY + pad, width: w, height: h)
-    }
-
     // MARK: Drawing (Flipped NSView coordinates)
     static func draw(
         layout: RenderedBlockLayout,
@@ -648,8 +617,6 @@ enum MarkdownBlockRenderer {
         imageCache: MarkdownImageCache,
         docURL: URL,
         tableScrollOffsetX: CGFloat = 0,
-        isTableHovered: Bool = false,
-        canToggleTableWidth: Bool = false,
         onImageLoaded: @escaping () -> Void
     ) {
         let rect = CGRect(x: origin.x, y: origin.y, width: layout.columnWidth, height: layout.contentHeight)
@@ -830,31 +797,6 @@ enum MarkdownBlockRenderer {
                 ctx.addPath(CGPath(roundedRect: trackRect, cornerWidth: 1.25, cornerHeight: 1.25, transform: nil))
                 ctx.setFillColor(theme.accent.withAlphaComponent(0.55).cgColor)
                 ctx.fillPath()
-            }
-
-            // Hover pill to toggle Wide / Fit on wide monitors
-            if isTableHovered && canToggleTableWidth {
-                let pillRect = tablePillRect(for: rect, zoom: theme.zoom)
-                let pillPath = CGPath(roundedRect: pillRect, cornerWidth: pillRect.height / 2, cornerHeight: pillRect.height / 2, transform: nil)
-                ctx.saveGState()
-                ctx.addPath(pillPath)
-                ctx.setFillColor(theme.pageBackground.withAlphaComponent(0.92).cgColor)
-                ctx.fillPath()
-                ctx.addPath(pillPath)
-                ctx.setStrokeColor(theme.accent.withAlphaComponent(0.75).cgColor)
-                ctx.setLineWidth(1.0)
-                ctx.strokePath()
-
-                let label = layout.isTableExpanded ? "↔ Fit" : "↔ Wide"
-                let ps = NSMutableParagraphStyle()
-                ps.alignment = .center
-                let attrs: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 10.5 * theme.zoom, weight: .semibold),
-                    .foregroundColor: theme.accent,
-                    .paragraphStyle: ps
-                ]
-                (label as NSString).draw(in: pillRect.offsetBy(dx: 0, dy: 3.5 * theme.zoom), withAttributes: attrs)
-                ctx.restoreGState()
             }
 
         case .image:

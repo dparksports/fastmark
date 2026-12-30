@@ -198,14 +198,6 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         AppSettings.shared.fontStyle = (AppSettings.shared.fontStyle == .sans) ? .serif : .sans
     }
 
-    @objc func toggleWideTablesAction() {
-        AppSettings.shared.tableWidthMode = (AppSettings.shared.tableWidthMode == .wide) ? .auto : .wide
-    }
-
-    @objc func setTableWidthAuto() { AppSettings.shared.tableWidthMode = .auto }
-    @objc func setTableWidthWide() { AppSettings.shared.tableWidthMode = .wide }
-    @objc func setTableWidthColumn() { AppSettings.shared.tableWidthMode = .column }
-
     @objc func setAppearanceSystem() { AppSettings.shared.appearance = .system }
     @objc func setAppearanceLight() { AppSettings.shared.appearance = .light }
     @objc func setAppearanceDark() { AppSettings.shared.appearance = .dark }
