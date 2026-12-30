@@ -33,7 +33,7 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = true
-        scrollView.backgroundColor = .textBackgroundColor
+        scrollView.backgroundColor = AppPalette.pageBackground
         scrollView.borderType = .noBorder
         scrollView.scrollerStyle = .overlay
         scrollView.translatesAutoresizingMaskIntoConstraints = false

@@ -1,5 +1,56 @@
 import AppKit
 
+/// Shared Titanium, Warm Ivory & Coral-Vermilion palette matching the app icon.
+enum AppPalette {
+    static let vermilion = NSColor(srgbRed: 1.0, green: 0.271, blue: 0.227, alpha: 1.0) // #FF453A
+
+    static func isDark(_ appearance: NSAppearance) -> Bool {
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    static let pageBackground = NSColor(name: nil) { app in
+        isDark(app)
+            ? NSColor(srgbRed: 0.122, green: 0.129, blue: 0.149, alpha: 1.0) // #1F2126
+            : NSColor(srgbRed: 0.988, green: 0.984, blue: 0.949, alpha: 1.0) // #FCFBF2
+    }
+
+    static let surfaceElevated = NSColor(name: nil) { app in
+        isDark(app)
+            ? NSColor(srgbRed: 0.169, green: 0.176, blue: 0.204, alpha: 1.0) // #2B2D34
+            : NSColor(srgbRed: 0.949, green: 0.937, blue: 0.902, alpha: 1.0) // #F2EFE6
+    }
+
+    static let inlineCodeBackground = NSColor(name: nil) { app in
+        isDark(app)
+            ? NSColor(srgbRed: 0.208, green: 0.220, blue: 0.259, alpha: 1.0)
+            : NSColor(srgbRed: 0.925, green: 0.910, blue: 0.867, alpha: 1.0)
+    }
+
+    static let hairline = NSColor(name: nil) { app in
+        isDark(app)
+            ? NSColor(srgbRed: 0.220, green: 0.231, blue: 0.267, alpha: 1.0) // #383B44
+            : NSColor(srgbRed: 0.898, green: 0.882, blue: 0.847, alpha: 1.0) // #E5E1D8
+    }
+
+    static let textPrimary = NSColor(name: nil) { app in
+        isDark(app)
+            ? NSColor(srgbRed: 0.961, green: 0.953, blue: 0.918, alpha: 1.0) // #F5F3EA
+            : NSColor(srgbRed: 0.180, green: 0.180, blue: 0.200, alpha: 1.0) // #2E2E33
+    }
+
+    static let textSecondary = NSColor(name: nil) { app in
+        isDark(app)
+            ? NSColor(srgbRed: 0.639, green: 0.627, blue: 0.588, alpha: 1.0) // #A3A096
+            : NSColor(srgbRed: 0.431, green: 0.424, blue: 0.400, alpha: 1.0) // #6E6C66
+    }
+
+    static let textTertiary = NSColor(name: nil) { app in
+        isDark(app)
+            ? NSColor(srgbRed: 0.486, green: 0.478, blue: 0.451, alpha: 1.0)
+            : NSColor(srgbRed: 0.549, green: 0.537, blue: 0.502, alpha: 1.0)
+    }
+}
+
 /// Apple HIG-aligned semantic typography & color palette.
 /// Automatically responds to Light Mode, Dark Mode, and Accent Color changes.
 struct MarkdownTheme {
@@ -13,63 +64,32 @@ struct MarkdownTheme {
     var verticalPadding: CGFloat { 36.0 * zoom }
 
     // MARK: Semantic Colors
-    var pageBackground: NSColor { .textBackgroundColor }
-    var textPrimary: NSColor { .labelColor }
-    var textSecondary: NSColor { .secondaryLabelColor }
-    var textTertiary: NSColor { .tertiaryLabelColor }
-    var accent: NSColor { .controlAccentColor }
+    var pageBackground: NSColor { AppPalette.pageBackground }
+    var textPrimary: NSColor { AppPalette.textPrimary }
+    var textSecondary: NSColor { AppPalette.textSecondary }
+    var textTertiary: NSColor { AppPalette.textTertiary }
+    var accent: NSColor { AppPalette.vermilion }
     var linkColor: NSColor { .linkColor }
-    var ruleColor: NSColor { .separatorColor }
-    var quoteBarColor: NSColor { .controlAccentColor.withAlphaComponent(0.55) }
+    var ruleColor: NSColor { AppPalette.hairline }
+    var quoteBarColor: NSColor { AppPalette.vermilion.withAlphaComponent(0.75) }
 
-    var codeBlockBackground: NSColor {
-        NSColor(name: nil) { appearance in
-            if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
-                return NSColor(white: 1.0, alpha: 0.055)
-            }
-            return NSColor(white: 0.0, alpha: 0.035)
-        }
-    }
-
-    var codeBlockBorder: NSColor {
-        NSColor(name: nil) { appearance in
-            if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
-                return NSColor(white: 1.0, alpha: 0.10)
-            }
-            return NSColor(white: 0.0, alpha: 0.08)
-        }
-    }
-
-    var inlineCodeBackground: NSColor {
-        NSColor(name: nil) { appearance in
-            if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
-                return NSColor(white: 1.0, alpha: 0.09)
-            }
-            return NSColor(white: 0.0, alpha: 0.055)
-        }
-    }
-
-    var tableHeaderBackground: NSColor {
-        NSColor(name: nil) { appearance in
-            if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
-                return NSColor(white: 1.0, alpha: 0.06)
-            }
-            return NSColor(white: 0.0, alpha: 0.03)
-        }
-    }
+    var codeBlockBackground: NSColor { AppPalette.surfaceElevated }
+    var codeBlockBorder: NSColor { AppPalette.hairline }
+    var inlineCodeBackground: NSColor { AppPalette.inlineCodeBackground }
+    var tableHeaderBackground: NSColor { AppPalette.surfaceElevated }
 
     var findHighlightBackground: NSColor {
         NSColor.systemYellow.withAlphaComponent(0.42)
     }
 
     var findActiveHighlightBackground: NSColor {
-        NSColor.systemOrange.withAlphaComponent(0.65)
+        AppPalette.vermilion.withAlphaComponent(0.42)
     }
 
     // Syntax colors (subtle, accessible in both light & dark modes)
     var syntaxKeyword: NSColor { .systemPink }
     var syntaxString: NSColor { .systemGreen }
-    var syntaxComment: NSColor { .secondaryLabelColor }
+    var syntaxComment: NSColor { AppPalette.textSecondary }
     var syntaxNumber: NSColor { .systemOrange }
 
     // MARK: Fonts (Optical sizing via NSFontDescriptor.SystemDesign)

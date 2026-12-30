@@ -27,6 +27,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         window.title = "Fastmark"
         window.subtitle = ""
         window.toolbarStyle = .unified
+        window.backgroundColor = AppPalette.pageBackground
         window.minSize = NSSize(width: 780, height: 500)
         window.setFrameAutosaveName("FastmarkMainWindow")
         window.center()

@@ -114,14 +114,14 @@ final class MinimapCanvasView: NSView {
         let mapRect = bounds.insetBy(dx: padX, dy: padY)
         guard mapRect.width > 10, mapRect.height > 20 else { return }
 
-        // Draw subtle paper card backdrop for the minimap
+        // Draw warm ivory / titanium paper card backdrop for the minimap
         let cardPath = CGPath(roundedRect: mapRect, cornerWidth: 8, cornerHeight: 8, transform: nil)
         ctx.saveGState()
         ctx.addPath(cardPath)
-        ctx.setFillColor(NSColor.textBackgroundColor.withAlphaComponent(0.68).cgColor)
+        ctx.setFillColor(AppPalette.pageBackground.withAlphaComponent(0.92).cgColor)
         ctx.fillPath()
         ctx.addPath(cardPath)
-        ctx.setStrokeColor(NSColor.separatorColor.withAlphaComponent(0.6).cgColor)
+        ctx.setStrokeColor(AppPalette.hairline.cgColor)
         ctx.setLineWidth(1)
         ctx.strokePath()
         ctx.restoreGState()
@@ -169,11 +169,11 @@ final class MinimapCanvasView: NSView {
 
         ctx.saveGState()
         ctx.addPath(lensPath)
-        ctx.setFillColor(NSColor.controlAccentColor.withAlphaComponent(isDragging ? 0.22 : 0.14).cgColor)
+        ctx.setFillColor(AppPalette.vermilion.withAlphaComponent(isDragging ? 0.22 : 0.14).cgColor)
         ctx.fillPath()
         ctx.addPath(lensPath)
-        ctx.setStrokeColor(NSColor.controlAccentColor.withAlphaComponent(isDragging ? 0.85 : 0.58).cgColor)
-        ctx.setLineWidth(isDragging ? 1.8 : 1.25)
+        ctx.setStrokeColor(AppPalette.vermilion.withAlphaComponent(isDragging ? 0.90 : 0.72).cgColor)
+        ctx.setLineWidth(isDragging ? 1.8 : 1.4)
         ctx.strokePath()
         ctx.restoreGState()
     }
