@@ -1,0 +1,256 @@
+import AppKit
+
+protocol MarkdownDocumentViewDelegate: AnyObject {
+    func documentView(_ view: MarkdownDocumentView, didScrollToBlock blockIndex: Int)
+    func documentView(_ view: MarkdownDocumentView, didReceiveDropURL url: URL)
+}
+
+/// High-performance virtualized AppKit view that renders only the Markdown
+/// blocks intersecting the current viewport using CoreText and a 256-entry LRU cache.
+final class MarkdownDocumentView: NSView {
+    weak var delegate: MarkdownDocumentViewDelegate?
+
+    private(set) var document: FastmarkDocument?
+    private var positionIndex = PositionIndex(count: 0)
+    private let layoutCache = BlockLayoutCache()
+    private let imageCache = MarkdownImageCache()
+    private var theme = MarkdownTheme(zoom: AppSettings.shared.zoom, fontStyle: AppSettings.shared.fontStyle)
+    private var lastColumnWidth: CGFloat = 0
+
+    // Find state
+    private var findQuery: String?
+    private var findHitBlocks: Set<Int> = []
+    private var activeFindBlock: Int?
+
+    override var isFlipped: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func setDocument(_ doc: FastmarkDocument?, anchorByte: UInt32? = nil) {
+        self.document = doc
+        layoutCache.clear()
+        imageCache.clear()
+        findHitBlocks.removeAll()
+        activeFindBlock = nil
+
+        guard let doc else {
+            positionIndex = PositionIndex(count: 0)
+            frame = NSRect(origin: .zero, size: enclosingScrollView?.contentSize ?? CGSize(width: 800, height: 600))
+            needsDisplay = true
+            return
+        }
+
+        positionIndex = PositionIndex(count: doc.blockCount)
+        recomputeEstimates(resetMeasured: true)
+        updateCanvasHeight()
+
+        if let anchor = anchorByte {
+            let block = doc.blockAtByte(anchor)
+            scrollToBlock(block, animated: false)
+        } else {
+            scroll(NSPoint.zero)
+        }
+        needsDisplay = true
+    }
+
+    func applySettings(zoom: CGFloat, fontStyle: ReadingFontStyle) {
+        let anchorBlock = topVisibleBlockIndex()
+        theme = MarkdownTheme(zoom: zoom, fontStyle: fontStyle)
+        layoutCache.clear()
+        recomputeEstimates(resetMeasured: true)
+        updateCanvasHeight()
+        scrollToBlock(anchorBlock, animated: false)
+        needsDisplay = true
+    }
+
+    func updateFindState(query: String?, hitBlocks: Set<Int>, activeBlock: Int?) {
+        self.findQuery = query
+        self.findHitBlocks = hitBlocks
+        self.activeFindBlock = activeBlock
+        layoutCache.clear()
+        needsDisplay = true
+    }
+
+    func scrollToBlock(_ blockIndex: Int, animated: Bool = true) {
+        guard let doc = document, doc.blockCount > 0 else { return }
+        let clamped = max(0, min(blockIndex, doc.blockCount - 1))
+        let targetY = max(0, positionIndex.offset(of: clamped) + theme.verticalPadding - 24)
+        guard let clipView = enclosingScrollView?.contentView else { return }
+        let maxY = max(0, frame.height - clipView.bounds.height)
+        let finalPoint = NSPoint(x: 0, y: min(targetY, maxY))
+
+        if animated {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.22
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                clipView.animator().setBoundsOrigin(finalPoint)
+            }
+        } else {
+            clipView.setBoundsOrigin(finalPoint)
+            enclosingScrollView?.reflectScrolledClipView(clipView)
+        }
+        needsDisplay = true
+    }
+
+    func topVisibleBlockIndex() -> Int {
+        guard let doc = document, doc.blockCount > 0 else { return 0 }
+        let y = max(0, visibleRect.minY - theme.verticalPadding)
+        return positionIndex.firstBlock(at: y)
+    }
+
+    func notifyViewportChanged() {
+        let width = currentColumnWidth()
+        if abs(width - lastColumnWidth) > 2.0, document != nil {
+            let anchor = topVisibleBlockIndex()
+            lastColumnWidth = width
+            layoutCache.clear()
+            recomputeEstimates(resetMeasured: true)
+            updateCanvasHeight()
+            scrollToBlock(anchor, animated: false)
+        }
+        delegate?.documentView(self, didScrollToBlock: topVisibleBlockIndex())
+        needsDisplay = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        layoutCache.clear()
+        needsDisplay = true
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        let colW = currentColumnWidth()
+        if abs(colW - lastColumnWidth) > 2.0, document != nil {
+            lastColumnWidth = colW
+            layoutCache.clear()
+            recomputeEstimates(resetMeasured: true)
+            updateCanvasHeight()
+        }
+    }
+
+    // Pinch-to-zoom on Trackpad
+    override func magnify(with event: NSEvent) {
+        let newZoom = AppSettings.shared.zoom * (1.0 + event.magnification)
+        AppSettings.shared.zoom = newZoom
+    }
+
+    // MARK: Drag & Drop
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) ? .copy : []
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+              let first = urls.first else {
+            return false
+        }
+        delegate?.documentView(self, didReceiveDropURL: first)
+        return true
+    }
+
+    // MARK: Drawing
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.setFillColor(theme.pageBackground.cgColor)
+        ctx.fill(dirtyRect)
+
+        guard let doc = document, doc.blockCount > 0 else { return }
+
+        let colW = currentColumnWidth()
+        let colX = floor((bounds.width - colW) / 2.0)
+        let topPad = theme.verticalPadding
+
+        let queryMinY = max(0, dirtyRect.minY - topPad - 200)
+        let queryMaxY = dirtyRect.maxY - topPad + 200
+
+        var idx = positionIndex.firstBlock(at: queryMinY)
+        var heightChanged = false
+        let totalBlocks = doc.blockCount
+
+        while idx < totalBlocks {
+            let slot = positionIndex.frame(for: idx)
+            if slot.y > queryMaxY {
+                break
+            }
+
+            let layout: RenderedBlockLayout
+            if let cached = layoutCache.get(idx), abs(cached.columnWidth - colW) < 1.0 {
+                layout = cached
+            } else {
+                let q = findHitBlocks.contains(idx) ? findQuery : nil
+                let isActive = (activeFindBlock == idx)
+                let built = MarkdownBlockRenderer.buildLayout(
+                    doc: doc,
+                    blockIndex: idx,
+                    columnWidth: colW,
+                    theme: theme,
+                    findQuery: q,
+                    activeFindInBlock: isActive
+                )
+                layoutCache.set(built)
+                layout = built
+            }
+
+            if abs(layout.contentHeight - slot.contentHeight) > 0.5 {
+                positionIndex.setMeasured(idx, height: layout.contentHeight)
+                heightChanged = true
+            }
+
+            let origin = CGPoint(x: colX, y: topPad + slot.y)
+            MarkdownBlockRenderer.draw(
+                layout: layout,
+                at: origin,
+                ctx: ctx,
+                theme: theme,
+                imageCache: imageCache,
+                docURL: doc.url
+            ) { [weak self] in
+                self?.needsDisplay = true
+            }
+
+            idx += 1
+        }
+
+        if heightChanged {
+            DispatchQueue.main.async { [weak self] in
+                self?.updateCanvasHeight()
+            }
+        }
+    }
+
+    private func currentColumnWidth() -> CGFloat {
+        let viewportW = enclosingScrollView?.contentSize.width ?? bounds.width
+        let avail = max(220, viewportW - theme.horizontalPadding * 2)
+        return min(avail, theme.maxColumnWidth)
+    }
+
+    private func recomputeEstimates(resetMeasured: Bool) {
+        guard let doc = document else { return }
+        let colW = currentColumnWidth()
+        lastColumnWidth = colW
+        if resetMeasured {
+            positionIndex.resetMeasured()
+        }
+        positionIndex.fillEstimates { idx in
+            MarkdownBlockRenderer.estimate(meta: doc.metas[idx], columnWidth: colW, theme: theme)
+        }
+    }
+
+    private func updateCanvasHeight() {
+        let viewportSize = enclosingScrollView?.contentSize ?? CGSize(width: 800, height: 600)
+        let totalH = max(viewportSize.height, positionIndex.totalHeight + theme.verticalPadding * 2 + 120)
+        let newSize = NSSize(width: viewportSize.width, height: ceil(totalH))
+        if abs(frame.width - newSize.width) > 0.5 || abs(frame.height - newSize.height) > 0.5 {
+            frame = NSRect(origin: .zero, size: newSize)
+        }
+    }
+}

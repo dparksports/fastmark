@@ -4,3 +4,6 @@ bench-*.md
 dotnet/**/bin/
 dotnet/**/obj/
 dotnet/.vs/
+macos/.build/
+macos/build/
+macos/dist/
