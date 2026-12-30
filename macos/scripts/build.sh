@@ -21,6 +21,7 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/Fastmark"
 cp "$MACOS_DIR/Sources/FastmarkApp/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+cp "$MACOS_DIR/Sources/FastmarkApp/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP_DIR/Contents/PkgInfo"
 
 if command -v codesign >/dev/null 2>&1; then
