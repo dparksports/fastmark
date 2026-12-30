@@ -2,6 +2,7 @@ import AppKit
 
 protocol MarkdownDocumentViewDelegate: AnyObject {
     func documentView(_ view: MarkdownDocumentView, didScrollToBlock blockIndex: Int)
+    func documentView(_ view: MarkdownDocumentView, didChangeViewport startFraction: CGFloat, lengthFraction: CGFloat)
     func documentView(_ view: MarkdownDocumentView, didReceiveDropURL url: URL)
 }
 
@@ -26,7 +27,6 @@ final class MarkdownDocumentView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        wantsLayer = true
         registerForDraggedTypes([.fileURL])
     }
 
@@ -106,6 +106,26 @@ final class MarkdownDocumentView: NSView {
         return positionIndex.firstBlock(at: y)
     }
 
+    func viewportFractions() -> (start: CGFloat, length: CGFloat) {
+        guard let clipView = enclosingScrollView?.contentView, frame.height > 1 else {
+            return (0, 1)
+        }
+        let totalH = max(frame.height, 1)
+        let start = max(0, min(clipView.bounds.minY / totalH, 1))
+        let length = max(0.02, min(clipView.bounds.height / totalH, 1))
+        return (start, length)
+    }
+
+    func scrollToFraction(_ fraction: CGFloat) {
+        guard let clipView = enclosingScrollView?.contentView else { return }
+        let totalH = max(frame.height, clipView.bounds.height)
+        let maxY = max(0, totalH - clipView.bounds.height)
+        let targetY = max(0, min(fraction * totalH, maxY))
+        clipView.setBoundsOrigin(NSPoint(x: 0, y: targetY))
+        enclosingScrollView?.reflectScrolledClipView(clipView)
+        notifyViewportChanged()
+    }
+
     func notifyViewportChanged() {
         let width = currentColumnWidth()
         if abs(width - lastColumnWidth) > 2.0, document != nil {
@@ -116,7 +136,9 @@ final class MarkdownDocumentView: NSView {
             updateCanvasHeight()
             scrollToBlock(anchor, animated: false)
         }
+        let vp = viewportFractions()
         delegate?.documentView(self, didScrollToBlock: topVisibleBlockIndex())
+        delegate?.documentView(self, didChangeViewport: vp.start, lengthFraction: vp.length)
         needsDisplay = true
     }
 
@@ -206,6 +228,8 @@ final class MarkdownDocumentView: NSView {
             }
 
             let origin = CGPoint(x: colX, y: topPad + slot.y)
+            ctx.saveGState()
+            ctx.textMatrix = .identity
             MarkdownBlockRenderer.draw(
                 layout: layout,
                 at: origin,
@@ -216,6 +240,7 @@ final class MarkdownDocumentView: NSView {
             ) { [weak self] in
                 self?.needsDisplay = true
             }
+            ctx.restoreGState()
 
             idx += 1
         }

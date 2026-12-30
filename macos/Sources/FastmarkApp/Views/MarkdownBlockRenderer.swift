@@ -812,6 +812,7 @@ enum MarkdownBlockRenderer {
 
     private static func drawCoreTextFrame(_ frame: CTFrame, in rect: CGRect, ctx: CGContext) {
         ctx.saveGState()
+        ctx.textMatrix = .identity
         ctx.translateBy(x: rect.minX, y: rect.maxY)
         ctx.scaleBy(x: 1.0, y: -1.0)
         CTFrameDraw(frame, ctx)

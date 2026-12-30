@@ -11,7 +11,7 @@ private extension NSToolbarItem.Identifier {
     static let toggleOutline = NSToolbarItem.Identifier("toggleOutline")
 }
 
-final class MainWindowController: NSWindowController, NSToolbarDelegate, SidebarViewControllerDelegate, OutlineViewControllerDelegate {
+final class MainWindowController: NSWindowController, NSToolbarDelegate, SidebarViewControllerDelegate, DocumentNavigatorDelegate {
     let splitVC = MainSplitViewController()
     private let fileWatcher: FileWatcher
     private var currentDocument: FastmarkDocument?
@@ -41,9 +41,12 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         }
 
         splitVC.sidebarVC.delegate = self
-        splitVC.outlineVC.delegate = self
-        splitVC.documentVC.onScrollBlockChanged = { [weak self] blockIdx in
-            self?.splitVC.outlineVC.highlightHeading(forBlock: blockIdx)
+        splitVC.navigatorVC.delegate = self
+        splitVC.documentVC.onViewportChanged = { [weak self] start, length in
+            self?.splitVC.navigatorVC.updateViewport(startFraction: start, lengthFraction: length)
+        }
+        splitVC.documentVC.onFindHitsChanged = { [weak self] blocks, active in
+            self?.splitVC.navigatorVC.updateFindHits(blocks, activeBlock: active)
         }
         splitVC.documentVC.onOpenFile = { [weak self] in self?.promptOpenFile() }
         splitVC.documentVC.onOpenFolder = { [weak self] in self?.promptOpenFolder() }
@@ -106,7 +109,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
                     AppSettings.shared.lastFileURL = url
                     self.fileWatcher.watch(url)
                     self.splitVC.documentVC.setDocument(doc, anchorByte: anchorByte)
-                    self.splitVC.outlineVC.setItems(doc.toc)
+                    self.splitVC.navigatorVC.setDocument(doc)
+                    let vp = self.splitVC.documentVC.documentView.viewportFractions()
+                    self.splitVC.navigatorVC.updateViewport(startFraction: vp.start, lengthFraction: vp.length)
                     self.updateWindowTitle(doc: doc, loadMs: elapsedMs)
                 }
             } catch {
@@ -196,13 +201,13 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
     @objc func setAppearanceLight() { AppSettings.shared.appearance = .light }
     @objc func setAppearanceDark() { AppSettings.shared.appearance = .dark }
 
-    // MARK: Sidebar & Outline Delegates
+    // MARK: Sidebar & Navigator Delegates
     func sidebar(_ controller: SidebarViewController, didSelectFile url: URL, jumpToByte: UInt32?) {
         openURL(url, jumpToByte: jumpToByte)
     }
 
-    func outline(_ controller: OutlineViewController, didSelectBlock blockIndex: Int) {
-        splitVC.documentVC.documentView.scrollToBlock(blockIndex, animated: true)
+    func navigator(_ controller: DocumentNavigatorViewController, didScrubToFraction fraction: CGFloat) {
+        splitVC.documentVC.documentView.scrollToFraction(fraction)
     }
 
     // MARK: NSToolbarDelegate
@@ -280,9 +285,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
             item.action = #selector(showFindAction)
             item.isBordered = true
         case .toggleOutline:
-            item.label = "Outline"
-            item.toolTip = "Show or Hide Document Outline"
-            item.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: "Toggle Outline")
+            item.label = "Navigator"
+            item.toolTip = "Show or Hide Document Navigator"
+            item.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: "Toggle Navigator")
             item.target = self
             item.action = #selector(toggleOutlineAction)
             item.isBordered = true

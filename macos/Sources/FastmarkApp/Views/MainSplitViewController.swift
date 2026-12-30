@@ -7,6 +7,8 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
     let emptyState = EmptyStateView()
 
     var onScrollBlockChanged: ((Int) -> Void)?
+    var onViewportChanged: ((CGFloat, CGFloat) -> Void)?
+    var onFindHitsChanged: ((Set<Int>, Int?) -> Void)?
     var onOpenFile: (() -> Void)?
     var onOpenFolder: (() -> Void)?
     var onDropURL: ((URL) -> Void)?
@@ -119,6 +121,7 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
         findResults = []
         currentFindIndex = 0
         documentView.updateFindState(query: nil, hitBlocks: [], activeBlock: nil)
+        onFindHitsChanged?([], nil)
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.14
             findBarHeightConstraint?.animator().constant = 0
@@ -158,6 +161,7 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
         let activeBlock = hits.first?.blockIndex
         findBar.updateStatus(current: currentFindIndex, total: hits.count, truncated: truncated)
         documentView.updateFindState(query: trimmed, hitBlocks: hitBlocks, activeBlock: activeBlock)
+        onFindHitsChanged?(hitBlocks, activeBlock)
         if jumpToFirst, let first = hits.first {
             documentView.scrollToBlock(first.blockIndex, animated: true)
         }
@@ -169,6 +173,7 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
         let hitBlocks = Set(findResults.map(\.blockIndex))
         findBar.updateStatus(current: currentFindIndex, total: findResults.count, truncated: findTruncated)
         documentView.updateFindState(query: findBar.searchField.stringValue, hitBlocks: hitBlocks, activeBlock: hit.blockIndex)
+        onFindHitsChanged?(hitBlocks, hit.blockIndex)
         documentView.scrollToBlock(hit.blockIndex, animated: true)
     }
 
@@ -194,16 +199,20 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
         onScrollBlockChanged?(blockIndex)
     }
 
+    func documentView(_ view: MarkdownDocumentView, didChangeViewport startFraction: CGFloat, lengthFraction: CGFloat) {
+        onViewportChanged?(startFraction, lengthFraction)
+    }
+
     func documentView(_ view: MarkdownDocumentView, didReceiveDropURL url: URL) {
         onDropURL?(url)
     }
 }
 
-/// Three-pane Apple HIG `NSSplitViewController` (Sidebar · Document · Outline Inspector).
+/// Three-pane Apple HIG `NSSplitViewController` (Sidebar · Document · Document Navigator).
 final class MainSplitViewController: NSSplitViewController {
     let sidebarVC = SidebarViewController()
     let documentVC = DocumentContainerViewController()
-    let outlineVC = OutlineViewController()
+    let navigatorVC = DocumentNavigatorViewController()
 
     private(set) var sidebarItem: NSSplitViewItem!
     private(set) var documentItem: NSSplitViewItem!
@@ -224,9 +233,9 @@ final class MainSplitViewController: NSSplitViewController {
         documentItem.minimumThickness = 420
         documentItem.holdingPriority = .defaultLow
 
-        outlineItem = NSSplitViewItem(inspectorWithViewController: outlineVC)
-        outlineItem.minimumThickness = 200
-        outlineItem.maximumThickness = 340
+        outlineItem = NSSplitViewItem(inspectorWithViewController: navigatorVC)
+        outlineItem.minimumThickness = 156
+        outlineItem.maximumThickness = 260
         outlineItem.canCollapse = true
         outlineItem.isCollapsed = !AppSettings.shared.showOutline
 

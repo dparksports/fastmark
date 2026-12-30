@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let viewMenu = NSMenu(title: "View")
         let toggleSidebar = viewMenu.addItem(withTitle: "Toggle Files Sidebar", action: #selector(MainWindowController.toggleSidebarAction), keyEquivalent: "s")
         toggleSidebar.keyEquivalentModifierMask = [.command, .control]
-        let toggleOutline = viewMenu.addItem(withTitle: "Toggle Outline Inspector", action: #selector(MainWindowController.toggleOutlineAction), keyEquivalent: "i")
+        let toggleOutline = viewMenu.addItem(withTitle: "Toggle Document Navigator", action: #selector(MainWindowController.toggleOutlineAction), keyEquivalent: "i")
         toggleOutline.keyEquivalentModifierMask = [.command, .option]
         viewMenu.addItem(.separator())
         let serif = viewMenu.addItem(withTitle: "Toggle Sans / Serif Font", action: #selector(MainWindowController.toggleFontStyleAction), keyEquivalent: "r")
