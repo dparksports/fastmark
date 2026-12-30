@@ -93,6 +93,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         viewMenu.addItem(.separator())
         let serif = viewMenu.addItem(withTitle: "Toggle Sans / Serif Font", action: #selector(MainWindowController.toggleFontStyleAction), keyEquivalent: "r")
         serif.keyEquivalentModifierMask = [.command, .shift]
+        let wideTables = viewMenu.addItem(withTitle: "Toggle Wide Tables", action: #selector(MainWindowController.toggleWideTablesAction), keyEquivalent: "t")
+        wideTables.keyEquivalentModifierMask = [.command, .shift]
+        let tableSub = NSMenuItem(title: "Table Width", action: nil, keyEquivalent: "")
+        let tableSubMenu = NSMenu(title: "Table Width")
+        tableSubMenu.addItem(withTitle: "Auto (Fit Monitor)", action: #selector(MainWindowController.setTableWidthAuto), keyEquivalent: "")
+        tableSubMenu.addItem(withTitle: "Always Wide", action: #selector(MainWindowController.setTableWidthWide), keyEquivalent: "")
+        tableSubMenu.addItem(withTitle: "Reading Column", action: #selector(MainWindowController.setTableWidthColumn), keyEquivalent: "")
+        tableSub.submenu = tableSubMenu
+        viewMenu.addItem(tableSub)
         viewMenu.addItem(.separator())
         viewMenu.addItem(withTitle: "Actual Size", action: #selector(MainWindowController.zoomResetAction), keyEquivalent: "0")
         viewMenu.addItem(withTitle: "Zoom In", action: #selector(MainWindowController.zoomInAction), keyEquivalent: "+")

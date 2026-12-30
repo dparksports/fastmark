@@ -20,6 +20,8 @@ final class RenderedBlockLayout {
     let table: ParsedMarkdownTable?
     let tableRowHeights: [CGFloat]
     let tableColWidths: [CGFloat]
+    let tableContentWidth: CGFloat
+    let isTableExpanded: Bool
     let imageAlt: String
     let imageURL: String
     let imageSize: CGSize
@@ -40,6 +42,8 @@ final class RenderedBlockLayout {
         table: ParsedMarkdownTable? = nil,
         tableRowHeights: [CGFloat] = [],
         tableColWidths: [CGFloat] = [],
+        tableContentWidth: CGFloat = 0,
+        isTableExpanded: Bool = false,
         imageAlt: String = "",
         imageURL: String = "",
         imageSize: CGSize = .zero
@@ -59,6 +63,8 @@ final class RenderedBlockLayout {
         self.table = table
         self.tableRowHeights = tableRowHeights
         self.tableColWidths = tableColWidths
+        self.tableContentWidth = tableContentWidth
+        self.isTableExpanded = isTableExpanded
         self.imageAlt = imageAlt
         self.imageURL = imageURL
         self.imageSize = imageSize
@@ -217,12 +223,16 @@ enum MarkdownBlockRenderer {
         doc: FastmarkDocument,
         blockIndex: Int,
         columnWidth: CGFloat,
+        availableWidth: CGFloat = 0,
+        tableWidthMode: TableWidthMode = .auto,
+        tableOverrideExpanded: Bool? = nil,
         theme: MarkdownTheme,
         findQuery: String? = nil,
         activeFindInBlock: Bool = false
     ) -> RenderedBlockLayout {
         let meta = doc.metas[blockIndex]
         let width = max(120, columnWidth)
+        let maxTableW = max(width, availableWidth)
 
         switch meta.kind {
         case .rule:
@@ -250,8 +260,45 @@ enum MarkdownBlockRenderer {
             let numCols = max(1, table.rows.map(\.count).max() ?? 1)
             let padX: CGFloat = 12 * theme.zoom
             let padY: CGFloat = 8 * theme.zoom
-            let colW = width / CGFloat(numCols)
-            let colWidths = [CGFloat](repeating: colW, count: numCols)
+
+            // Measure each column's natural width from header + up to 24 rows
+            let minColW: CGFloat = 88 * theme.zoom
+            let maxColW: CGFloat = 340 * theme.zoom
+            var naturalColWidths = [CGFloat](repeating: minColW, count: numCols)
+            for (rIdx, row) in table.rows.prefix(24).enumerated() {
+                let font = theme.proseFont(size: theme.bodyFontSize * 0.92, bold: rIdx == 0)
+                for cIdx in 0..<min(numCols, row.count) {
+                    let measured = (row[cIdx] as NSString).size(withAttributes: [.font: font]).width + padX * 2 + 4
+                    naturalColWidths[cIdx] = max(naturalColWidths[cIdx], min(maxColW, ceil(measured)))
+                }
+            }
+            let naturalTotalW = naturalColWidths.reduce(0, +)
+
+            let displayW: CGFloat
+            let expanded: Bool
+            if let override = tableOverrideExpanded {
+                expanded = override
+                displayW = override ? maxTableW : width
+            } else {
+                switch tableWidthMode {
+                case .wide:
+                    displayW = maxTableW
+                    expanded = maxTableW > width + 4
+                case .column:
+                    displayW = width
+                    expanded = false
+                case .auto:
+                    displayW = min(maxTableW, max(width, naturalTotalW))
+                    expanded = displayW > width + 4
+                }
+            }
+
+            // If naturalTotalW exceeds displayW (e.g. 10+ columns), allow horizontal pan over contentW
+            let minReadableTotalW = CGFloat(numCols) * (100 * theme.zoom)
+            let contentW = max(displayW, min(naturalTotalW, max(displayW, minReadableTotalW)))
+            let scale = naturalTotalW > 0 ? (contentW / naturalTotalW) : 1
+            let colWidths = naturalColWidths.map { max(64 * theme.zoom, $0 * scale) }
+
             var rowHeights: [CGFloat] = []
             var totalH: CGFloat = 0
 
@@ -259,14 +306,15 @@ enum MarkdownBlockRenderer {
                 var maxCellH = theme.bodyFontSize * 1.45 + padY * 2
                 let isHeader = (rIdx == 0)
                 let font = theme.proseFont(size: theme.bodyFontSize * 0.92, bold: isHeader)
-                for cell in row {
+                for (cIdx, cell) in row.enumerated() {
+                    let cW = colWidths[min(cIdx, colWidths.count - 1)]
                     let attr = NSAttributedString(string: cell, attributes: [.font: font])
                     let fs = CTFramesetterCreateWithAttributedString(attr)
                     let size = CTFramesetterSuggestFrameSizeWithConstraints(
                         fs,
                         CFRangeMake(0, attr.length),
                         nil,
-                        CGSize(width: max(20, colW - padX * 2), height: .greatestFiniteMagnitude),
+                        CGSize(width: max(20, cW - padX * 2), height: .greatestFiniteMagnitude),
                         nil
                     )
                     maxCellH = max(maxCellH, ceil(size.height) + padY * 2)
@@ -278,11 +326,13 @@ enum MarkdownBlockRenderer {
             return RenderedBlockLayout(
                 blockIndex: blockIndex,
                 contentHeight: max(totalH, 24),
-                columnWidth: width,
+                columnWidth: displayW,
                 kind: .table,
                 table: table,
                 tableRowHeights: rowHeights,
-                tableColWidths: colWidths
+                tableColWidths: colWidths,
+                tableContentWidth: colWidths.reduce(0, +),
+                isTableExpanded: expanded
             )
 
         case .code:
@@ -582,6 +632,13 @@ enum MarkdownBlockRenderer {
         }
     }
 
+    static func tablePillRect(for blockRect: CGRect, zoom: CGFloat) -> CGRect {
+        let w: CGFloat = 62 * zoom
+        let h: CGFloat = 22 * zoom
+        let pad: CGFloat = 8 * zoom
+        return CGRect(x: blockRect.maxX - w - pad, y: blockRect.minY + pad, width: w, height: h)
+    }
+
     // MARK: Drawing (Flipped NSView coordinates)
     static func draw(
         layout: RenderedBlockLayout,
@@ -590,6 +647,9 @@ enum MarkdownBlockRenderer {
         theme: MarkdownTheme,
         imageCache: MarkdownImageCache,
         docURL: URL,
+        tableScrollOffsetX: CGFloat = 0,
+        isTableHovered: Bool = false,
+        canToggleTableWidth: Bool = false,
         onImageLoaded: @escaping () -> Void
     ) {
         let rect = CGRect(x: origin.x, y: origin.y, width: layout.columnWidth, height: layout.contentHeight)
@@ -702,6 +762,7 @@ enum MarkdownBlockRenderer {
             let padY: CGFloat = 8 * theme.zoom
             let radius: CGFloat = 8 * theme.zoom
             let outerPath = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            let contentW = max(rect.width, layout.tableContentWidth)
 
             ctx.saveGState()
             ctx.addPath(outerPath)
@@ -721,7 +782,7 @@ enum MarkdownBlockRenderer {
                     ctx.addLine(to: CGPoint(x: rect.maxX, y: y))
                     ctx.strokePath()
                 }
-                var x = rect.minX
+                var x = rect.minX - tableScrollOffsetX
                 let font = theme.proseFont(size: theme.bodyFontSize * 0.92, bold: rIdx == 0)
                 for (cIdx, cell) in row.enumerated() {
                     let colW = layout.tableColWidths[min(cIdx, layout.tableColWidths.count - 1)]
@@ -757,6 +818,44 @@ enum MarkdownBlockRenderer {
             ctx.setStrokeColor(theme.ruleColor.cgColor)
             ctx.setLineWidth(1.0)
             ctx.strokePath()
+
+            // Subtle scroll indicator if table overflows horizontally
+            if contentW > rect.width + 2 {
+                let thumbRatio = rect.width / contentW
+                let trackW = rect.width - 24
+                let thumbW = max(24, trackW * thumbRatio)
+                let maxOffset = max(1, contentW - rect.width)
+                let thumbX = rect.minX + 12 + (tableScrollOffsetX / maxOffset) * (trackW - thumbW)
+                let trackRect = CGRect(x: thumbX, y: rect.maxY - 4.5, width: thumbW, height: 2.5)
+                ctx.addPath(CGPath(roundedRect: trackRect, cornerWidth: 1.25, cornerHeight: 1.25, transform: nil))
+                ctx.setFillColor(theme.accent.withAlphaComponent(0.55).cgColor)
+                ctx.fillPath()
+            }
+
+            // Hover pill to toggle Wide / Fit on wide monitors
+            if isTableHovered && canToggleTableWidth {
+                let pillRect = tablePillRect(for: rect, zoom: theme.zoom)
+                let pillPath = CGPath(roundedRect: pillRect, cornerWidth: pillRect.height / 2, cornerHeight: pillRect.height / 2, transform: nil)
+                ctx.saveGState()
+                ctx.addPath(pillPath)
+                ctx.setFillColor(theme.pageBackground.withAlphaComponent(0.92).cgColor)
+                ctx.fillPath()
+                ctx.addPath(pillPath)
+                ctx.setStrokeColor(theme.accent.withAlphaComponent(0.75).cgColor)
+                ctx.setLineWidth(1.0)
+                ctx.strokePath()
+
+                let label = layout.isTableExpanded ? "↔ Fit" : "↔ Wide"
+                let ps = NSMutableParagraphStyle()
+                ps.alignment = .center
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: 10.5 * theme.zoom, weight: .semibold),
+                    .foregroundColor: theme.accent,
+                    .paragraphStyle: ps
+                ]
+                (label as NSString).draw(in: pillRect.offsetBy(dx: 0, dy: 3.5 * theme.zoom), withAttributes: attrs)
+                ctx.restoreGState()
+            }
 
         case .image:
             let radius: CGFloat = 10 * theme.zoom
