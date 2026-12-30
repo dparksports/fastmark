@@ -1,127 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', sans-serif">
   <defs>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f5f7fa"/>
-      <stop offset="100%" stop-color="#e9eef5"/>
+    <linearGradient id="titaniumBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#40424D"/>
+      <stop offset="100%" stop-color="#1F2126"/>
     </linearGradient>
-    <filter id="shadow" x="-8%" y="-8%" width="116%" height="120%">
-      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#0f172a" flood-opacity="0.14"/>
+    <filter id="winShadow" x="-8%" y="-8%" width="116%" height="122%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000000" flood-opacity="0.45"/>
     </filter>
   </defs>
 
-  <!-- Canvas -->
-  <rect width="960" height="540" rx="20" fill="url(#bgGrad)"/>
+  <!-- Titanium Squircle-matched Canvas -->
+  <rect width="960" height="520" rx="24" fill="url(#titaniumBg)"/>
+  <rect x="1" y="1" width="958" height="518" rx="23" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5"/>
 
-  <!-- Top title -->
-  <text x="480" y="42" text-anchor="middle" font-size="18" font-weight="600" fill="#1d1d1f">Designed to feel right at home on your Mac</text>
-  <text x="480" y="64" text-anchor="middle" font-size="13" fill="#6e6e73">Three clean panes that stay out of your way — hide or resize any panel anytime</text>
+  <!-- Big Readable Header -->
+  <text x="480" y="48" text-anchor="middle" font-size="28" font-weight="700" fill="#FCFBF2">Easy to Use. Built for Mac.</text>
+  <text x="480" y="76" text-anchor="middle" font-size="16" font-weight="400" fill="#B8B6AE">Browse folders, read in warm ivory, and scrub any document with the thumb lens.</text>
 
-  <!-- macOS Window -->
-  <g filter="url(#shadow)">
-    <rect x="60" y="88" width="840" height="390" rx="14" fill="#ffffff" stroke="#d2d2d7" stroke-width="1"/>
+  <!-- Native Mac Window -->
+  <g filter="url(#winShadow)">
+    <rect x="52" y="100" width="856" height="340" rx="16" fill="#FCFBF2"/>
   </g>
 
-  <!-- Left Sidebar (Translucent material feel) -->
-  <path d="M74,88 L250,88 L250,478 L74,478 Q60,478 60,464 L60,102 Q60,88 74,88 Z" fill="#f3f4f6"/>
-  <line x1="250" y1="88" x2="250" y2="478" stroke="#e5e5ea" stroke-width="1"/>
+  <!-- Left Sidebar -->
+  <path d="M68,100 L252,100 L252,440 L68,440 Q52,440 52,424 L52,116 Q52,100 68,100 Z" fill="#F2EFE6"/>
+  <line x1="252" y1="100" x2="252" y2="440" stroke="#E5E1D8" stroke-width="1.5"/>
 
-  <!-- Right Outline Inspector -->
-  <path d="M710,88 L886,88 Q900,88 900,102 L900,464 Q900,478 886,478 L710,478 Z" fill="#f7f7f9"/>
-  <line x1="710" y1="88" x2="710" y2="478" stroke="#e5e5ea" stroke-width="1"/>
+  <!-- Right Document Navigator -->
+  <path d="M726,100 L892,100 Q908,100 908,116 L908,424 Q908,440 892,440 L726,440 Z" fill="#F2EFE6"/>
+  <line x1="726" y1="100" x2="726" y2="440" stroke="#E5E1D8" stroke-width="1.5"/>
 
-  <!-- Unified Toolbar Divider -->
-  <line x1="60" y1="134" x2="900" y2="134" stroke="#e5e5ea" stroke-width="1"/>
+  <!-- Unified Toolbar -->
+  <line x1="52" y1="150" x2="908" y2="150" stroke="#E5E1D8" stroke-width="1.5"/>
+  <circle cx="80" cy="125" r="7" fill="#FF5F57"/>
+  <circle cx="102" cy="125" r="7" fill="#FEBC2E"/>
+  <circle cx="124" cy="125" r="7" fill="#28C840"/>
+  <text x="278" y="131" font-size="16" font-weight="600" fill="#2E2E33">Project Notes.md</text>
 
-  <!-- Traffic Lights -->
-  <circle cx="84" cy="111" r="6" fill="#ff5f57"/>
-  <circle cx="104" cy="111" r="6" fill="#febc2e"/>
-  <circle cx="124" cy="111" r="6" fill="#28c840"/>
+  <!-- Left Sidebar Content (Clean, Bold) -->
+  <rect x="70" y="168" width="164" height="32" rx="8" fill="#FCFBF2" stroke="#DCD7CC"/>
+  <text x="86" y="189" font-size="14" fill="#8C8980">Search Folder…</text>
 
-  <!-- Toolbar Buttons (Left) -->
-  <rect x="150" y="99" width="28" height="24" rx="6" fill="#e5e7eb"/>
-  <rect x="155" y="104" width="18" height="14" rx="2" fill="none" stroke="#4b5563" stroke-width="1.4"/>
-  <line x1="161" y1="104" x2="161" y2="118" stroke="#4b5563" stroke-width="1.4"/>
+  <rect x="68" y="216" width="168" height="34" rx="8" fill="#FF453A"/>
+  <text x="84" y="238" font-size="15" font-weight="600" fill="#FCFBF2">Project Notes.md</text>
+  <text x="84" y="274" font-size="15" font-weight="500" fill="#4A4945">Design Guide.md</text>
+  <text x="84" y="308" font-size="15" font-weight="500" fill="#4A4945">Meeting Log.md</text>
+  <text x="84" y="342" font-size="15" font-weight="500" fill="#4A4945">Release Plan.md</text>
 
-  <rect x="184" y="99" width="28" height="24" rx="6" fill="#e5e7eb"/>
-  <path d="M191,106 L196,106 L198,108 L205,108 L205,116 L191,116 Z" fill="none" stroke="#4b5563" stroke-width="1.4"/>
+  <!-- Center Warm Ivory Reading Column -->
+  <!-- Vermilion bookmark ribbon nod -->
+  <path d="M652,150 L688,150 L688,214 L670,198 L652,214 Z" fill="#FF453A"/>
 
-  <!-- Window Title & Subtitle -->
-  <text x="272" y="109" font-size="13" font-weight="600" fill="#1d1d1f">Architecture Guide.md</text>
-  <text x="272" y="124" font-size="10.5" fill="#86868b">24.8 MB · 354,000 blocks · UTF-8 · 18 ms</text>
+  <text x="284" y="198" font-size="24" font-weight="700" fill="#2E2E33">Project Notes</text>
+  <line x1="284" y1="214" x2="626" y2="214" stroke="#E5E1D8" stroke-width="1.5"/>
 
-  <!-- Toolbar Buttons (Right) -->
-  <rect x="786" y="99" width="28" height="24" rx="6" fill="#f3f4f6" stroke="#e5e5ea"/>
-  <text x="800" y="115" text-anchor="middle" font-size="12" font-weight="600" fill="#4b5563">Aa</text>
+  <!-- Abstract crisp editorial bars (easy to scan, zero tiny text) -->
+  <rect x="284" y="236" width="380" height="12" rx="6" fill="#D5D0C5"/>
+  <rect x="284" y="260" width="340" height="12" rx="6" fill="#D5D0C5"/>
+  <rect x="284" y="284" width="290" height="12" rx="6" fill="#D5D0C5"/>
 
-  <rect x="820" y="99" width="28" height="24" rx="6" fill="#f3f4f6" stroke="#e5e5ea"/>
-  <circle cx="833" cy="110" r="4.5" fill="none" stroke="#4b5563" stroke-width="1.4"/>
-  <line x1="836.5" y1="113.5" x2="840" y2="117" stroke="#4b5563" stroke-width="1.4" stroke-linecap="round"/>
+  <!-- Code block preview -->
+  <rect x="284" y="316" width="388" height="72" rx="10" fill="#F2EFE6" stroke="#E5E1D8" stroke-width="1.5"/>
+  <rect x="304" y="336" width="160" height="10" rx="5" fill="#FF453A" fill-opacity="0.75"/>
+  <rect x="304" y="358" width="260" height="10" rx="5" fill="#B5B0A4"/>
 
-  <rect x="854" y="99" width="28" height="24" rx="6" fill="#e5e7eb"/>
-  <rect x="859" y="104" width="18" height="14" rx="2" fill="none" stroke="#4b5563" stroke-width="1.4"/>
-  <line x1="871" y1="104" x2="871" y2="118" stroke="#4b5563" stroke-width="1.4"/>
+  <!-- Right Document Navigator Minimap + Thumb Lens -->
+  <text x="744" y="176" font-size="13" font-weight="700" letter-spacing="0.6" fill="#6E6C66">NAVIGATOR</text>
+  <rect x="744" y="190" width="144" height="230" rx="10" fill="#FCFBF2" stroke="#DCD7CC" stroke-width="1.5"/>
 
-  <!-- Sidebar Contents -->
-  <rect x="74" y="148" width="162" height="26" rx="7" fill="#ffffff" stroke="#d1d5db"/>
-  <text x="96" y="165" font-size="11.5" fill="#9ca3af">Search Folder…</text>
-  <text x="76" y="196" font-size="10" font-weight="700" letter-spacing="0.6" fill="#6e6e73">NOTES</text>
+  <!-- Minimap silhouette bars -->
+  <rect x="760" y="206" width="76" height="6" rx="3" fill="#2E2E33" fill-opacity="0.65"/>
+  <rect x="760" y="220" width="108" height="4" rx="2" fill="#CCC7BD"/>
+  <rect x="760" y="230" width="96" height="4" rx="2" fill="#CCC7BD"/>
+  <rect x="760" y="246" width="106" height="22" rx="4" fill="#ECE8DE"/>
+  <rect x="760" y="278" width="64" height="5" rx="2.5" fill="#2E2E33" fill-opacity="0.55"/>
+  <rect x="760" y="290" width="104" height="4" rx="2" fill="#CCC7BD"/>
+  <rect x="760" y="300" width="90" height="4" rx="2" fill="#CCC7BD"/>
+  <rect x="760" y="316" width="106" height="18" rx="4" fill="#ECE8DE"/>
+  <rect x="760" y="344" width="84" height="4" rx="2" fill="#CCC7BD"/>
+  <rect x="760" y="354" width="100" height="4" rx="2" fill="#CCC7BD"/>
+  <rect x="760" y="370" width="70" height="5" rx="2.5" fill="#2E2E33" fill-opacity="0.55"/>
+  <rect x="760" y="382" width="108" height="4" rx="2" fill="#CCC7BD"/>
 
-  <rect x="72" y="206" width="166" height="26" rx="6" fill="#007aff"/>
-  <text x="86" y="223" font-size="12" font-weight="500" fill="#ffffff">Architecture Guide.md</text>
-  <text x="86" y="249" font-size="12" fill="#3a3a3c">Release Checklist.md</text>
-  <text x="86" y="275" font-size="12" fill="#3a3a3c">Design System.md</text>
-  <text x="86" y="301" font-size="12" fill="#3a3a3c">Meeting Notes.md</text>
-  <text x="86" y="327" font-size="12" fill="#3a3a3c">API Reference.md</text>
+  <!-- Active Coral-Vermilion Thumb Lens -->
+  <rect x="741" y="238" width="150" height="72" rx="8" fill="#FF453A" fill-opacity="0.16" stroke="#FF453A" stroke-width="2.5"/>
 
-  <!-- Center Document Pane -->
-  <text x="292" y="176" font-size="22" font-weight="700" fill="#1d1d1f">Architecture Guide</text>
-  <line x1="292" y1="188" x2="668" y2="188" stroke="#e5e5ea" stroke-width="1"/>
+  <!-- 3 Large Bottom Callout Pills -->
+  <g font-size="16" font-weight="600" fill="#2E2E33">
+    <rect x="52" y="458" width="260" height="42" rx="21" fill="#FCFBF2"/>
+    <circle cx="78" cy="479" r="12" fill="#FF453A"/>
+    <text x="78" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#FCFBF2">1</text>
+    <text x="194" y="485" text-anchor="middle">Browse &amp; Search</text>
 
-  <text x="292" y="212" font-size="12.5" fill="#3a3a3c">Open any Markdown file — from a quick README to a 100 MB</text>
-  <text x="292" y="230" font-size="12.5" fill="#3a3a3c">log or documentation dump — and start reading immediately.</text>
+    <rect x="350" y="458" width="260" height="42" rx="21" fill="#FCFBF2"/>
+    <circle cx="376" cy="479" r="12" fill="#FF453A"/>
+    <text x="376" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#FCFBF2">2</text>
+    <text x="492" y="485" text-anchor="middle">Read Clearly</text>
 
-  <!-- Quote block -->
-  <rect x="292" y="248" width="3" height="32" rx="1.5" fill="#007aff" opacity="0.65"/>
-  <text x="306" y="261" font-size="12" fill="#6e6e73">“Fastmark reads straight from disk and draws only the lines</text>
-  <text x="306" y="277" font-size="12" fill="#6e6e73">currently on your screen.”</text>
-
-  <!-- Code block -->
-  <rect x="292" y="296" width="376" height="72" rx="9" fill="#f5f5f7" stroke="#e5e5ea"/>
-  <text x="306" y="314" font-size="9.5" font-weight="700" fill="#86868b">SWIFT</text>
-  <text x="306" y="334" font-size="11.5" font-family="ui-monospace, 'SF Mono', Menlo, monospace" fill="#d63384">let</text>
-  <text x="330" y="334" font-size="11.5" font-family="ui-monospace, 'SF Mono', Menlo, monospace" fill="#1d1d1f"> doc = </text>
-  <text x="378" y="334" font-size="11.5" font-family="ui-monospace, 'SF Mono', Menlo, monospace" fill="#d63384">try</text>
-  <text x="402" y="334" font-size="11.5" font-family="ui-monospace, 'SF Mono', Menlo, monospace" fill="#1d1d1f"> MappedDocument(url: file)</text>
-  <text x="306" y="352" font-size="11.5" font-family="ui-monospace, 'SF Mono', Menlo, monospace" fill="#6e6e73">// Zero full-file copy in memory</text>
-
-  <!-- Checklist -->
-  <rect x="292" y="388" width="13" height="13" rx="3" fill="#007aff"/>
-  <path d="M295,394.5 L297.5,397 L302,392" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="313" y="399" font-size="12.5" fill="#1d1d1f">Smooth 120 Hz trackpad scrolling &amp; pinch-to-zoom</text>
-
-  <rect x="292" y="414" width="13" height="13" rx="3" fill="#007aff"/>
-  <path d="M295,420.5 L297.5,423 L302,418" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="313" y="425" font-size="12.5" fill="#1d1d1f">Updates automatically when another app saves</text>
-
-  <!-- Right Outline Contents -->
-  <text x="726" y="160" font-size="10" font-weight="700" letter-spacing="0.6" fill="#6e6e73">OUTLINE · 6</text>
-  <rect x="720" y="172" width="168" height="24" rx="6" fill="#e5e5ea"/>
-  <text x="728" y="188" font-size="12" font-weight="600" fill="#1d1d1f">Architecture Guide</text>
-  <text x="740" y="214" font-size="11.5" font-weight="500" fill="#3a3a3c">Memory Mapping</text>
-  <text x="740" y="238" font-size="11.5" font-weight="500" fill="#3a3a3c">Visible-Only Layout</text>
-  <text x="752" y="261" font-size="11" fill="#6e6e73">CoreText Cache</text>
-  <text x="740" y="285" font-size="11.5" font-weight="500" fill="#3a3a3c">Folder Search</text>
-  <text x="740" y="309" font-size="11.5" font-weight="500" fill="#3a3a3c">Live Reload</text>
-
-  <!-- Bottom Callout Pills -->
-  <g font-size="11.5" font-weight="500" fill="#3a3a3c">
-    <rect x="60" y="494" width="230" height="30" rx="15" fill="#ffffff" stroke="#d2d2d7"/>
-    <text x="175" y="513" text-anchor="middle">1. Browse &amp; search whole folders</text>
-
-    <rect x="355" y="494" width="250" height="30" rx="15" fill="#ffffff" stroke="#d2d2d7"/>
-    <text x="480" y="513" text-anchor="middle">2. Focused, distraction-free reading</text>
-
-    <rect x="670" y="494" width="230" height="30" rx="15" fill="#ffffff" stroke="#d2d2d7"/>
-    <text x="785" y="513" text-anchor="middle">3. Click any heading to jump</text>
+    <rect x="648" y="458" width="260" height="42" rx="21" fill="#FCFBF2"/>
+    <circle cx="674" cy="479" r="12" fill="#FF453A"/>
+    <text x="674" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#FCFBF2">3</text>
+    <text x="790" y="485" text-anchor="middle">Scrub with Lens</text>
   </g>
 </svg>
