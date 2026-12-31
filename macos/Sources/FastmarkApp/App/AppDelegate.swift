@@ -1,24 +1,39 @@
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var mainWindowController: MainWindowController?
+    private var windowControllers: [MainWindowController] = []
+    private var pendingOpenURLs: [URL] = []
+    private var didFinishLaunching = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        didFinishLaunching = true
         AppSettings.shared.applyAppearance()
         buildMainMenu()
 
-        let wc = MainWindowController()
-        mainWindowController = wc
-        wc.showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // Drain URLs delivered by macOS Apple Events before launch finished
+        if !pendingOpenURLs.isEmpty {
+            let urls = pendingOpenURLs
+            pendingOpenURLs.removeAll()
+            for url in urls {
+                openExternalURL(url)
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
 
         // Check CLI file argument (skip executable name and macOS -psn flags)
         let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-psn_") }
         if let firstArg = args.first {
-            let url = URL(fileURLWithPath: firstArg)
-            wc.openURL(url)
+            let wc = makeNewWindowController()
+            wc.showWindow(nil)
+            wc.openURL(URL(fileURLWithPath: firstArg))
+            NSApp.activate(ignoringOtherApps: true)
             return
         }
+
+        let wc = makeNewWindowController()
+        wc.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
 
         // Restore last opened document/folder if still present
         if let lastFile = AppSettings.shared.lastFileURL,
@@ -31,13 +46,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        guard didFinishLaunching else {
+            pendingOpenURLs.append(contentsOf: urls)
+            return
+        }
+        for url in urls {
+            openExternalURL(url)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     func application(_ sender: NSApplication, openFile filename: String) -> Bool {
-        mainWindowController?.openURL(URL(fileURLWithPath: filename))
+        let url = URL(fileURLWithPath: filename)
+        if didFinishLaunching {
+            openExternalURL(url)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            pendingOpenURLs.append(url)
+        }
         return true
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    @objc func newWindowAction() {
+        let wc = makeNewWindowController()
+        wc.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func openExternalURL(_ url: URL) {
+        var isDir: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+        let targetFolder = (exists && isDir.boolValue ? url : url.deletingLastPathComponent())
+            .resolvingSymlinksInPath()
+            .standardizedFileURL
+
+        // 1. Reuse a window that already owns this folder
+        if let matching = windowControllers.first(where: {
+            $0.currentFolderURL?.resolvingSymlinksInPath().standardizedFileURL == targetFolder
+        }) {
+            matching.showWindow(nil)
+            matching.window?.makeKeyAndOrderFront(nil)
+            matching.openURL(url)
+            return
+        }
+
+        // 2. Reuse an empty window (no document and no folder yet)
+        if let empty = windowControllers.first(where: { !$0.hasDocumentOrFolder }) {
+            empty.showWindow(nil)
+            empty.window?.makeKeyAndOrderFront(nil)
+            empty.openURL(url)
+            return
+        }
+
+        // 3. Different folder -> open in a new window
+        let wc = makeNewWindowController()
+        if let prevFrame = windowControllers.dropLast().last?.window?.frame, let win = wc.window {
+            let cascaded = NSPoint(x: prevFrame.origin.x + 24, y: prevFrame.origin.y - 24)
+            win.setFrameOrigin(cascaded)
+        }
+        wc.showWindow(nil)
+        wc.window?.makeKeyAndOrderFront(nil)
+        wc.openURL(url)
+    }
+
+    private func makeNewWindowController() -> MainWindowController {
+        let wc = MainWindowController()
+        wc.onWindowWillClose = { [weak self, weak wc] in
+            guard let self, let wc else { return }
+            self.windowControllers.removeAll { $0 === wc }
+        }
+        windowControllers.append(wc)
+        return wc
     }
 
     private func buildMainMenu() {
@@ -60,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // File menu
         let fileItem = NSMenuItem()
         let fileMenu = NSMenu(title: "File")
+        let newWin = fileMenu.addItem(withTitle: "New Window", action: #selector(newWindowAction), keyEquivalent: "n")
+        newWin.target = self
+        fileMenu.addItem(.separator())
         let openFile = fileMenu.addItem(withTitle: "Open File…", action: #selector(MainWindowController.promptOpenFile), keyEquivalent: "o")
         openFile.target = nil
         let openFolder = fileMenu.addItem(withTitle: "Open Folder…", action: #selector(MainWindowController.promptOpenFolder), keyEquivalent: "o")

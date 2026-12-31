@@ -94,7 +94,14 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         headerLabel.stringValue = folder.lastPathComponent.uppercased()
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let files = Self.enumerateMarkdownFiles(in: folder)
+            var files = Self.enumerateMarkdownFiles(in: folder)
+            if let selectFile {
+                let resolvedSelect = selectFile.resolvingSymlinksInPath().standardizedFileURL
+                if !files.contains(where: { $0.resolvingSymlinksInPath().standardizedFileURL == resolvedSelect }) {
+                    files.append(selectFile)
+                    files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+                }
+            }
             DispatchQueue.main.async {
                 guard let self, self.currentFolder == folder else { return }
                 self.allFiles = files
@@ -106,17 +113,31 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
 
     func markSelectedFile(_ url: URL) {
         selectedFileURL = url
-        if !isShowingSearch {
-            highlightSelectedFile()
+        if isShowingSearch {
+            searchService.cancel()
+            isShowingSearch = false
+            searchHits = []
+            searchField.stringValue = ""
+            headerLabel.stringValue = (currentFolder?.lastPathComponent ?? "Files").uppercased()
+            tableView.reloadData()
         }
+        let resolved = url.resolvingSymlinksInPath().standardizedFileURL
+        if !allFiles.contains(where: { $0.resolvingSymlinksInPath().standardizedFileURL == resolved }) {
+            allFiles.append(url)
+            allFiles.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            tableView.reloadData()
+        }
+        highlightSelectedFile()
     }
 
     private func highlightSelectedFile() {
-        guard let url = selectedFileURL,
-              let row = allFiles.firstIndex(where: { $0.standardizedFileURL == url.standardizedFileURL }) else {
+        guard let url = selectedFileURL else { return }
+        let resolved = url.resolvingSymlinksInPath().standardizedFileURL
+        guard let row = allFiles.firstIndex(where: { $0.resolvingSymlinksInPath().standardizedFileURL == resolved }) else {
             return
         }
         tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        tableView.scrollRowToVisible(row)
     }
 
     private static func enumerateMarkdownFiles(in folder: URL) -> [URL] {

@@ -11,13 +11,18 @@ private extension NSToolbarItem.Identifier {
     static let toggleOutline = NSToolbarItem.Identifier("toggleOutline")
 }
 
-final class MainWindowController: NSWindowController, NSToolbarDelegate, SidebarViewControllerDelegate, DocumentNavigatorDelegate {
+final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate, SidebarViewControllerDelegate, DocumentNavigatorDelegate {
     let splitVC = MainSplitViewController()
     private let fileWatcher: FileWatcher
     private var currentDocument: FastmarkDocument?
-    private var currentFolderURL: URL?
+    private(set) var currentFolderURL: URL?
     private var lastSavedBlockIndex: Int = -1
     private var isRestoringAnchor: Bool = false
+    var onWindowWillClose: (() -> Void)?
+
+    var hasDocumentOrFolder: Bool {
+        currentDocument != nil || currentFolderURL != nil
+    }
 
     init() {
         let window = NSWindow(
@@ -68,6 +73,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         toolbar.allowsUserCustomization = true
         toolbar.autosavesConfiguration = true
         window.toolbar = toolbar
+        window.delegate = self
 
         // Restore window size & position AFTER contentViewController and toolbar are attached
         if !window.setFrameUsingName("FastmarkMainWindow") {
@@ -78,6 +84,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        onWindowWillClose?()
     }
 
     // MARK: Document Opening

@@ -317,7 +317,8 @@ enum MarkdownBlockRenderer {
                 lines: parsed.lines,
                 language: parsed.language,
                 theme: theme,
-                findQuery: findQuery
+                findQuery: findQuery,
+                activeFind: activeFindInBlock
             )
             let insetX: CGFloat = 16 * theme.zoom
             let headerH: CGFloat = parsed.language.isEmpty ? 12 * theme.zoom : 28 * theme.zoom
@@ -498,7 +499,8 @@ enum MarkdownBlockRenderer {
         lines: [[(String, InlineStyle)]],
         language: String,
         theme: MarkdownTheme,
-        findQuery: String?
+        findQuery: String?,
+        activeFind: Bool
     ) -> NSAttributedString {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineHeightMultiple = theme.codeLineHeightMultiple
@@ -517,7 +519,7 @@ enum MarkdownBlockRenderer {
             applyLightweightSyntaxHighlighting(to: result, text: full, theme: theme)
         }
         if let query = findQuery, !query.isEmpty {
-            highlightQuery(query, in: result, theme: theme, active: false)
+            highlightQuery(query, in: result, theme: theme, active: activeFind)
         }
         return result
     }
@@ -617,6 +619,8 @@ enum MarkdownBlockRenderer {
         imageCache: MarkdownImageCache,
         docURL: URL,
         tableScrollOffsetX: CGFloat = 0,
+        findQuery: String? = nil,
+        activeFindInBlock: Bool = false,
         onImageLoaded: @escaping () -> Void
     ) {
         let rect = CGRect(x: origin.x, y: origin.y, width: layout.columnWidth, height: layout.contentHeight)
@@ -774,7 +778,13 @@ enum MarkdownBlockRenderer {
                         .paragraphStyle: ps
                     ]
                     let cellRect = CGRect(x: x + padX, y: y + padY, width: max(10, colW - padX * 2), height: rowH - padY * 2)
-                    (cell as NSString).draw(in: cellRect, withAttributes: attrs)
+                    if let query = findQuery, !query.isEmpty {
+                        let cellAttr = NSMutableAttributedString(string: cell, attributes: attrs)
+                        highlightQuery(query, in: cellAttr, theme: theme, active: activeFindInBlock)
+                        cellAttr.draw(in: cellRect)
+                    } else {
+                        (cell as NSString).draw(in: cellRect, withAttributes: attrs)
+                    }
                     x += colW
                 }
                 y += rowH
@@ -856,6 +866,43 @@ enum MarkdownBlockRenderer {
         ctx.textMatrix = .identity
         ctx.translateBy(x: rect.minX, y: rect.maxY)
         ctx.scaleBy(x: 1.0, y: -1.0)
+
+        // CoreText ignores NSAttributedString.Key.backgroundColor, so paint
+        // inline code & Find highlight rectangles explicitly behind the glyphs.
+        let lines = CTFrameGetLines(frame) as NSArray
+        let lineCount = lines.count
+        if lineCount > 0 {
+            var origins = [CGPoint](repeating: .zero, count: lineCount)
+            CTFrameGetLineOrigins(frame, CFRangeMake(0, lineCount), &origins)
+            let bgKey = NSAttributedString.Key.backgroundColor as CFString
+            for i in 0..<lineCount {
+                let ctLine = lines[i] as! CTLine
+                let origin = origins[i]
+                let runs = CTLineGetGlyphRuns(ctLine) as NSArray
+                for runObj in runs {
+                    let run = runObj as! CTRun
+                    let attrs = CTRunGetAttributes(run) as NSDictionary
+                    guard let bgColor = attrs[bgKey] as? NSColor else { continue }
+                    let range = CTRunGetStringRange(run)
+                    let startX = CTLineGetOffsetForStringIndex(ctLine, range.location, nil)
+                    let endX = CTLineGetOffsetForStringIndex(ctLine, range.location + range.length, nil)
+                    var ascent: CGFloat = 0
+                    var descent: CGFloat = 0
+                    CTRunGetTypographicBounds(run, CFRangeMake(0, 0), &ascent, &descent, nil)
+                    let hlRect = CGRect(
+                        x: origin.x + startX - 1.5,
+                        y: origin.y - descent - 1.5,
+                        width: max(2, endX - startX + 3),
+                        height: ascent + descent + 3
+                    )
+                    let path = CGPath(roundedRect: hlRect, cornerWidth: 3.5, cornerHeight: 3.5, transform: nil)
+                    ctx.addPath(path)
+                    ctx.setFillColor(bgColor.cgColor)
+                    ctx.fillPath()
+                }
+            }
+        }
+
         CTFrameDraw(frame, ctx)
         ctx.restoreGState()
     }

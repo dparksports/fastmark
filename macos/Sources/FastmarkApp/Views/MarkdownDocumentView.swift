@@ -235,6 +235,12 @@ final class MarkdownDocumentView: NSView {
 
     // MARK: Drawing
     override func draw(_ dirtyRect: NSRect) {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            drawContent(dirtyRect)
+        }
+    }
+
+    private func drawContent(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.setFillColor(theme.pageBackground.cgColor)
         ctx.fill(dirtyRect)
@@ -294,7 +300,9 @@ final class MarkdownDocumentView: NSView {
                 theme: theme,
                 imageCache: imageCache,
                 docURL: doc.url,
-                tableScrollOffsetX: tableScrollOffsets[idx] ?? 0
+                tableScrollOffsetX: tableScrollOffsets[idx] ?? 0,
+                findQuery: findHitBlocks.contains(idx) ? findQuery : nil,
+                activeFindInBlock: activeFindBlock == idx
             ) { [weak self] in
                 self?.needsDisplay = true
             }
