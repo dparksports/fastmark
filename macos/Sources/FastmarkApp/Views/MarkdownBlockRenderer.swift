@@ -166,6 +166,13 @@ final class MarkdownImageCache {
 /// CoreText builder & painter for all Markdown block types.
 enum MarkdownBlockRenderer {
 
+    private static let codeHighlightLanguages: Set<String> = [
+        "swift", "rust", "rs", "python", "py", "js", "javascript", "ts", "typescript",
+        "tsx", "jsx", "c", "cpp", "cc", "h", "hpp", "java", "kt", "kotlin", "go",
+        "rb", "ruby", "php", "cs", "csharp", "sh", "bash", "zsh", "fish", "sql",
+        "json", "yaml", "yml", "toml", "css", "scss", "zig", "lua", "perl", "scala", "dart"
+    ]
+
     private static let syntaxKeywords: Set<String> = [
         "func", "let", "var", "struct", "class", "enum", "protocol", "extension", "import",
         "return", "if", "else", "for", "while", "switch", "case", "break", "continue", "guard",
@@ -515,7 +522,7 @@ enum MarkdownBlockRenderer {
             ]
         )
 
-        if !language.isEmpty {
+        if codeHighlightLanguages.contains(language.lowercased()) {
             applyLightweightSyntaxHighlighting(to: result, text: full, theme: theme)
         }
         if let query = findQuery, !query.isEmpty {
