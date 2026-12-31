@@ -72,6 +72,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
+    @objc func showAboutPanel() {
+        let credits = NSMutableAttributedString()
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineSpacing = 4
+
+        let baseAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11),
+            .foregroundColor: NSColor.secondaryLabelColor,
+            .paragraphStyle: style
+        ]
+        credits.append(NSAttributedString(string: "Released under the Apache License 2.0\nMade with ❤️ in California.\n", attributes: baseAttrs))
+
+        let linkAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+            .foregroundColor: NSColor.linkColor,
+            .link: URL(string: "https://github.com/dparksports/fastmark")!,
+            .paragraphStyle: style
+        ]
+        credits.append(NSAttributedString(string: "github.com/dparksports/fastmark", attributes: linkAttrs))
+
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: credits
+        ])
+    }
+
     @objc func newWindowAction() {
         let wc = makeNewWindowController()
         wc.showWindow(nil)
@@ -130,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // App menu
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About Fastmark", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "About Fastmark", action: #selector(showAboutPanel), keyEquivalent: "")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Fastmark", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let hideOthers = appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
