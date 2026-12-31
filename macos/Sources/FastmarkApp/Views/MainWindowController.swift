@@ -17,6 +17,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
     private var currentDocument: FastmarkDocument?
     private var currentFolderURL: URL?
     private var lastSavedBlockIndex: Int = -1
+    private var isRestoringAnchor: Bool = false
 
     init() {
         let window = NSWindow(
@@ -30,10 +31,6 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         window.toolbarStyle = .unified
         window.backgroundColor = AppPalette.pageBackground
         window.minSize = NSSize(width: 780, height: 500)
-        if !window.setFrameUsingName("FastmarkMainWindow") {
-            window.center()
-        }
-        window.setFrameAutosaveName("FastmarkMainWindow")
 
         var reloadHandler: (() -> Void)?
         self.fileWatcher = FileWatcher {
@@ -47,7 +44,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         splitVC.sidebarVC.delegate = self
         splitVC.navigatorVC.delegate = self
         splitVC.documentVC.onScrollBlockChanged = { [weak self] blockIdx in
-            guard let self, let doc = self.currentDocument,
+            guard let self, !self.isRestoringAnchor, let doc = self.currentDocument,
                   blockIdx != self.lastSavedBlockIndex,
                   blockIdx >= 0, blockIdx < doc.metas.count else { return }
             self.lastSavedBlockIndex = blockIdx
@@ -71,6 +68,12 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         toolbar.allowsUserCustomization = true
         toolbar.autosavesConfiguration = true
         window.toolbar = toolbar
+
+        // Restore window size & position AFTER contentViewController and toolbar are attached
+        if !window.setFrameUsingName("FastmarkMainWindow") {
+            window.center()
+        }
+        window.setFrameAutosaveName("FastmarkMainWindow")
     }
 
     required init?(coder: NSCoder) {
@@ -118,14 +121,23 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
                     guard let self else { return }
                     self.currentDocument = doc
                     self.lastSavedBlockIndex = -1
+                    self.isRestoringAnchor = true
                     AppSettings.shared.lastFileURL = url
                     self.fileWatcher.watch(url)
                     let resolvedAnchor = anchorByte ?? AppSettings.shared.readingByte(for: url)
                     self.splitVC.documentVC.setDocument(doc, anchorByte: resolvedAnchor)
                     self.splitVC.navigatorVC.setDocument(doc)
-                    let vp = self.splitVC.documentVC.documentView.viewportFractions()
-                    self.splitVC.navigatorVC.updateViewport(startFraction: vp.start, lengthFraction: vp.length)
                     self.updateWindowTitle(doc: doc, loadMs: elapsedMs)
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.currentDocument === doc else { return }
+                        if let anchor = resolvedAnchor {
+                            let block = doc.blockAtByte(anchor)
+                            self.splitVC.documentVC.documentView.scrollToBlock(block, animated: false)
+                        }
+                        let vp = self.splitVC.documentVC.documentView.viewportFractions()
+                        self.splitVC.navigatorVC.updateViewport(startFraction: vp.start, lengthFraction: vp.length)
+                        self.isRestoringAnchor = false
+                    }
                 }
             } catch {
                 DispatchQueue.main.async {

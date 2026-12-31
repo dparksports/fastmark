@@ -96,6 +96,9 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
     func setDocument(_ doc: FastmarkDocument?, anchorByte: UInt32? = nil) {
         emptyState.isHidden = (doc != nil)
         scrollView.isHidden = (doc == nil)
+        if doc != nil {
+            view.layoutSubtreeIfNeeded()
+        }
         documentView.setDocument(doc, anchorByte: anchorByte)
 
         if isFindBarVisible, !findBar.searchField.stringValue.isEmpty {

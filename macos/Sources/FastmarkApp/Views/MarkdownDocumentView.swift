@@ -29,6 +29,7 @@ final class MarkdownDocumentView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        autoresizingMask = [.width]
         registerForDraggedTypes([.fileURL])
     }
 
