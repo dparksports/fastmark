@@ -23,7 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Restore last opened document/folder if still present
         if let lastFile = AppSettings.shared.lastFileURL,
            FileManager.default.fileExists(atPath: lastFile.path) {
-            wc.openURL(lastFile)
+            let savedByte = AppSettings.shared.readingByte(for: lastFile)
+            wc.openURL(lastFile, jumpToByte: savedByte)
         } else if let lastFolder = AppSettings.shared.lastFolderURL,
                   FileManager.default.fileExists(atPath: lastFolder.path) {
             wc.openFolder(lastFolder)

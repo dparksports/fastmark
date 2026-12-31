@@ -163,7 +163,15 @@ final class MarkdownDocumentView: NSView {
             layoutCache.clear()
             recomputeEstimates(resetMeasured: true)
             updateCanvasHeight()
+            let vp = viewportFractions()
+            delegate?.documentView(self, didChangeViewport: vp.start, lengthFraction: vp.length)
+            needsDisplay = true
         }
+    }
+
+    override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        notifyViewportChanged()
     }
 
     override func scrollWheel(with event: NSEvent) {

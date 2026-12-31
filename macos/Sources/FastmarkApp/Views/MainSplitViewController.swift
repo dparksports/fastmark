@@ -41,10 +41,17 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
         documentView.delegate = self
         scrollView.documentView = documentView
         scrollView.contentView.postsBoundsChangedNotifications = true
+        scrollView.contentView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(scrollViewBoundsChanged),
             name: NSView.boundsDidChangeNotification,
+            object: scrollView.contentView
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(scrollViewBoundsChanged),
+            name: NSView.frameDidChangeNotification,
             object: scrollView.contentView
         )
 

@@ -75,6 +75,20 @@ final class AppSettings {
         set { defaults.set(newValue?.path, forKey: Key.lastFile) }
     }
 
+    func readingByte(for url: URL) -> UInt32? {
+        let map = defaults.dictionary(forKey: "state.readingBytes") as? [String: NSNumber]
+        return map?[url.standardizedFileURL.path]?.uint32Value
+    }
+
+    func setReadingByte(_ byte: UInt32, for url: URL) {
+        var map = (defaults.dictionary(forKey: "state.readingBytes") as? [String: NSNumber]) ?? [:]
+        if map.count > 50 {
+            map.removeAll(keepingCapacity: true)
+        }
+        map[url.standardizedFileURL.path] = NSNumber(value: byte)
+        defaults.set(map, forKey: "state.readingBytes")
+    }
+
     var showSidebar: Bool {
         get { defaults.object(forKey: Key.showSidebar) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.showSidebar) }

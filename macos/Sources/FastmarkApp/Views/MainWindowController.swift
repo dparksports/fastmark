@@ -16,6 +16,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
     private let fileWatcher: FileWatcher
     private var currentDocument: FastmarkDocument?
     private var currentFolderURL: URL?
+    private var lastSavedBlockIndex: Int = -1
 
     init() {
         let window = NSWindow(
@@ -29,8 +30,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
         window.toolbarStyle = .unified
         window.backgroundColor = AppPalette.pageBackground
         window.minSize = NSSize(width: 780, height: 500)
+        if !window.setFrameUsingName("FastmarkMainWindow") {
+            window.center()
+        }
         window.setFrameAutosaveName("FastmarkMainWindow")
-        window.center()
 
         var reloadHandler: (() -> Void)?
         self.fileWatcher = FileWatcher {
@@ -43,6 +46,13 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
 
         splitVC.sidebarVC.delegate = self
         splitVC.navigatorVC.delegate = self
+        splitVC.documentVC.onScrollBlockChanged = { [weak self] blockIdx in
+            guard let self, let doc = self.currentDocument,
+                  blockIdx != self.lastSavedBlockIndex,
+                  blockIdx >= 0, blockIdx < doc.metas.count else { return }
+            self.lastSavedBlockIndex = blockIdx
+            AppSettings.shared.setReadingByte(doc.metas[blockIdx].byteStart, for: doc.url)
+        }
         splitVC.documentVC.onViewportChanged = { [weak self] start, length in
             self?.splitVC.navigatorVC.updateViewport(startFraction: start, lengthFraction: length)
         }
@@ -107,9 +117,11 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, Sidebar
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.currentDocument = doc
+                    self.lastSavedBlockIndex = -1
                     AppSettings.shared.lastFileURL = url
                     self.fileWatcher.watch(url)
-                    self.splitVC.documentVC.setDocument(doc, anchorByte: anchorByte)
+                    let resolvedAnchor = anchorByte ?? AppSettings.shared.readingByte(for: url)
+                    self.splitVC.documentVC.setDocument(doc, anchorByte: resolvedAnchor)
                     self.splitVC.navigatorVC.setDocument(doc)
                     let vp = self.splitVC.documentVC.documentView.viewportFractions()
                     self.splitVC.navigatorVC.updateViewport(startFraction: vp.start, lengthFraction: vp.length)
