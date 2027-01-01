@@ -1,9 +1,10 @@
 import AppKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var windowControllers: [MainWindowController] = []
     private var pendingOpenURLs: [URL] = []
     private var didFinishLaunching = false
+    private var openRecentMenu: NSMenu?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         didFinishLaunching = true
@@ -31,11 +32,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        // Restore all windows from the previous session
+        let sessionURLs = AppSettings.shared.openSessionFileURLs
+        if !sessionURLs.isEmpty {
+            for (idx, url) in sessionURLs.enumerated() {
+                let wc = makeNewWindowController()
+                if idx > 0, let prevFrame = windowControllers.dropLast().last?.window?.frame, let win = wc.window {
+                    win.setFrameOrigin(NSPoint(x: prevFrame.origin.x + 24, y: prevFrame.origin.y - 24))
+                }
+                wc.showWindow(nil)
+                let savedByte = AppSettings.shared.readingByte(for: url)
+                wc.openURL(url, jumpToByte: savedByte)
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
         let wc = makeNewWindowController()
         wc.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
 
-        // Restore last opened document/folder if still present
+        // Fallback: restore single last opened document/folder if still present
         if let lastFile = AppSettings.shared.lastFileURL,
            FileManager.default.fileExists(atPath: lastFile.path) {
             let savedByte = AppSettings.shared.readingByte(for: lastFile)
@@ -44,6 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                   FileManager.default.fileExists(atPath: lastFolder.path) {
             wc.openFolder(lastFolder)
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        persistSession()
     }
 
     func application(_ sender: NSApplication, open urls: [URL]) {
@@ -104,6 +125,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    @objc private func openRecentItemAction(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        openExternalURL(url)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func clearRecentMenuAction() {
+        AppSettings.shared.clearRecentFiles()
+    }
+
+    // MARK: NSMenuDelegate (Open Recent)
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === openRecentMenu else { return }
+        menu.removeAllItems()
+
+        let recents = AppSettings.shared.recentFileURLs
+        if recents.isEmpty {
+            let empty = menu.addItem(withTitle: "No Recent Files", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+        } else {
+            for url in recents {
+                let folder = url.deletingLastPathComponent().lastPathComponent
+                let item = menu.addItem(
+                    withTitle: "\(url.lastPathComponent) — \(folder)",
+                    action: #selector(openRecentItemAction(_:)),
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.representedObject = url
+            }
+            menu.addItem(.separator())
+            let clear = menu.addItem(withTitle: "Clear Menu", action: #selector(clearRecentMenuAction), keyEquivalent: "")
+            clear.target = self
+        }
+    }
+
     private func openExternalURL(_ url: URL) {
         var isDir: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
@@ -111,7 +168,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .resolvingSymlinksInPath()
             .standardizedFileURL
 
-        // 1. Reuse a window that already owns this folder
         if let matching = windowControllers.first(where: {
             $0.currentFolderURL?.resolvingSymlinksInPath().standardizedFileURL == targetFolder
         }) {
@@ -121,7 +177,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        // 2. Reuse an empty window (no document and no folder yet)
         if let empty = windowControllers.first(where: { !$0.hasDocumentOrFolder }) {
             empty.showWindow(nil)
             empty.window?.makeKeyAndOrderFront(nil)
@@ -129,7 +184,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        // 3. Different folder -> open in a new window
         let wc = makeNewWindowController()
         if let prevFrame = windowControllers.dropLast().last?.window?.frame, let win = wc.window {
             let cascaded = NSPoint(x: prevFrame.origin.x + 24, y: prevFrame.origin.y - 24)
@@ -145,9 +199,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         wc.onWindowWillClose = { [weak self, weak wc] in
             guard let self, let wc else { return }
             self.windowControllers.removeAll { $0 === wc }
+            self.persistSession()
+        }
+        wc.onSessionChanged = { [weak self] in
+            self?.persistSession()
         }
         windowControllers.append(wc)
         return wc
+    }
+
+    private func persistSession() {
+        let urls = windowControllers.compactMap(\.currentFileURL)
+        AppSettings.shared.setOpenSessionFiles(urls)
     }
 
     private func buildMainMenu() {
@@ -177,6 +240,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openFile.target = nil
         let openFolder = fileMenu.addItem(withTitle: "Open Folder…", action: #selector(MainWindowController.promptOpenFolder), keyEquivalent: "o")
         openFolder.keyEquivalentModifierMask = [.command, .shift]
+
+        let recentItem = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
+        let recentMenu = NSMenu(title: "Open Recent")
+        recentMenu.delegate = self
+        recentItem.submenu = recentMenu
+        openRecentMenu = recentMenu
+        fileMenu.addItem(recentItem)
+
         fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu = fileMenu

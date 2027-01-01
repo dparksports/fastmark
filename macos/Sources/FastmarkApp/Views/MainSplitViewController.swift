@@ -11,6 +11,7 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
     var onFindHitsChanged: ((Set<Int>, Int?) -> Void)?
     var onOpenFile: (() -> Void)?
     var onOpenFolder: (() -> Void)?
+    var onSelectRecent: ((URL) -> Void)?
     var onDropURL: ((URL) -> Void)?
 
     private var findBarTopConstraint: NSLayoutConstraint?
@@ -57,6 +58,7 @@ final class DocumentContainerViewController: NSViewController, FindBarViewDelega
 
         emptyState.onOpenFile = { [weak self] in self?.onOpenFile?() }
         emptyState.onOpenFolder = { [weak self] in self?.onOpenFolder?() }
+        emptyState.onSelectRecent = { [weak self] url in self?.onSelectRecent?(url) }
         emptyState.translatesAutoresizingMaskIntoConstraints = false
 
         root.addSubview(findBar)

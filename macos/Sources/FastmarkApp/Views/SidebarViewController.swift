@@ -4,14 +4,20 @@ protocol SidebarViewControllerDelegate: AnyObject {
     func sidebar(_ controller: SidebarViewController, didSelectFile url: URL, jumpToByte: UInt32?)
 }
 
-/// Native macOS Sidebar with vibrant material, instant folder file list,
-/// and cancellable folder-wide keyword search powered by Rust `memchr`.
+/// Native macOS Sidebar with vibrant material, Recent Files across all folders,
+/// current folder file list, and cancellable folder-wide keyword search.
 final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     weak var delegate: SidebarViewControllerDelegate?
 
+    private enum RowItem {
+        case header(String)
+        case recentFile(URL)
+        case folderFile(URL)
+        case searchHit(FolderSearchHit)
+    }
+
     private let effectView = NSVisualEffectView()
     private let searchField = NSSearchField()
-    private let headerLabel = NSTextField(labelWithString: "FILES")
     private let tableView = NSTableView()
     private let scrollView = NSScrollView()
     private let searchService = FolderSearchService()
@@ -21,6 +27,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     private var selectedFileURL: URL?
     private var searchHits: [FolderSearchHit] = []
     private var isShowingSearch = false
+    private var rows: [RowItem] = []
 
     override func loadView() {
         effectView.material = .sidebar
@@ -34,10 +41,6 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         searchField.sendsSearchStringImmediately = false
         searchField.sendsWholeSearchString = true
         searchField.translatesAutoresizingMaskIntoConstraints = false
-
-        headerLabel.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
-        headerLabel.textColor = .secondaryLabelColor
-        headerLabel.translatesAutoresizingMaskIntoConstraints = false
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("MainColumn"))
         column.resizingMask = .autoresizingMask
@@ -60,7 +63,6 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
         effectView.addSubview(searchField)
-        effectView.addSubview(headerLabel)
         effectView.addSubview(scrollView)
 
         NSLayoutConstraint.activate([
@@ -68,15 +70,19 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
             searchField.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 12),
             searchField.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -12),
 
-            headerLabel.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 12),
-            headerLabel.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
-            headerLabel.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -12),
-
-            scrollView.topAnchor.constraint(equalTo: headerLabel.bottomAnchor, constant: 6),
+            scrollView.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
             scrollView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: effectView.bottomAnchor)
         ])
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(settingsDidChange),
+            name: AppSettings.didChangeNotification,
+            object: nil
+        )
+        rebuildRows()
     }
 
     func focusSearch() {
@@ -91,7 +97,6 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         isShowingSearch = false
         searchHits = []
         searchField.stringValue = ""
-        headerLabel.stringValue = folder.lastPathComponent.uppercased()
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var files = Self.enumerateMarkdownFiles(in: folder)
@@ -105,7 +110,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
             DispatchQueue.main.async {
                 guard let self, self.currentFolder == folder else { return }
                 self.allFiles = files
-                self.tableView.reloadData()
+                self.rebuildRows()
                 self.highlightSelectedFile()
             }
         }
@@ -118,24 +123,66 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
             isShowingSearch = false
             searchHits = []
             searchField.stringValue = ""
-            headerLabel.stringValue = (currentFolder?.lastPathComponent ?? "Files").uppercased()
-            tableView.reloadData()
         }
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         if !allFiles.contains(where: { $0.resolvingSymlinksInPath().standardizedFileURL == resolved }) {
             allFiles.append(url)
             allFiles.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-            tableView.reloadData()
         }
+        rebuildRows()
         highlightSelectedFile()
+    }
+
+    @objc private func settingsDidChange() {
+        guard !isShowingSearch else { return }
+        rebuildRows()
+        highlightSelectedFile()
+    }
+
+    private func rebuildRows() {
+        var newRows: [RowItem] = []
+        if isShowingSearch {
+            let label = searchHits.isEmpty ? "NO RESULTS" : "\(searchHits.count) MATCHES"
+            newRows.append(.header(label))
+            for hit in searchHits {
+                newRows.append(.searchHit(hit))
+            }
+        } else {
+            let recents = Array(AppSettings.shared.recentFileURLs.prefix(10))
+            if !recents.isEmpty {
+                newRows.append(.header("RECENT"))
+                for url in recents {
+                    newRows.append(.recentFile(url))
+                }
+            }
+            if let folder = currentFolder {
+                newRows.append(.header(folder.lastPathComponent.uppercased()))
+                for url in allFiles {
+                    newRows.append(.folderFile(url))
+                }
+            }
+        }
+        rows = newRows
+        tableView.reloadData()
     }
 
     private func highlightSelectedFile() {
         guard let url = selectedFileURL else { return }
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
-        guard let row = allFiles.firstIndex(where: { $0.resolvingSymlinksInPath().standardizedFileURL == resolved }) else {
-            return
+        // Prefer highlighting inside the current folder section, else recent section
+        let folderRow = rows.firstIndex {
+            if case .folderFile(let u) = $0 {
+                return u.resolvingSymlinksInPath().standardizedFileURL == resolved
+            }
+            return false
         }
+        let recentRow = rows.firstIndex {
+            if case .recentFile(let u) = $0 {
+                return u.resolvingSymlinksInPath().standardizedFileURL == resolved
+            }
+            return false
+        }
+        guard let row = folderRow ?? recentRow else { return }
         tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         tableView.scrollRowToVisible(row)
     }
@@ -175,8 +222,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
             searchService.cancel()
             isShowingSearch = false
             searchHits = []
-            headerLabel.stringValue = (currentFolder?.lastPathComponent ?? "Files").uppercased()
-            tableView.reloadData()
+            rebuildRows()
             highlightSelectedFile()
         }
     }
@@ -195,62 +241,112 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         guard !query.isEmpty else { return }
 
         isShowingSearch = true
-        headerLabel.stringValue = "SEARCHING…"
+        rows = [.header("SEARCHING…")]
+        tableView.reloadData()
+
         searchService.search(folder: folder, files: allFiles, query: query) { [weak self] hits in
             guard let self, self.isShowingSearch else { return }
             self.searchHits = hits
-            self.headerLabel.stringValue = hits.isEmpty ? "NO RESULTS" : "\(hits.count) MATCHES"
-            self.tableView.reloadData()
+            self.rebuildRows()
         }
     }
 
     // MARK: NSTableViewDataSource / Delegate
     func numberOfRows(in tableView: NSTableView) -> Int {
-        isShowingSearch ? searchHits.count : allFiles.count
+        rows.count
+    }
+
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
+        if case .header = rows[row] { return true }
+        return false
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        if case .header = rows[row] { return false }
+        return true
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        isShowingSearch ? 44 : 26
+        switch rows[row] {
+        case .header: return 24
+        case .recentFile: return 38
+        case .folderFile: return 26
+        case .searchHit: return 44
+        }
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        if isShowingSearch {
-            let hit = searchHits[row]
-            let cellID = NSUserInterfaceItemIdentifier("SearchHitCell")
+        switch rows[row] {
+        case .header(let title):
+            let cellID = NSUserInterfaceItemIdentifier("HeaderCell")
             let cell = (tableView.makeView(withIdentifier: cellID, owner: nil) as? NSTableCellView) ?? {
                 let v = NSTableCellView()
                 v.identifier = cellID
+                let tf = NSTextField(labelWithString: "")
+                tf.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+                tf.textColor = .secondaryLabelColor
+                tf.translatesAutoresizingMaskIntoConstraints = false
+                v.addSubview(tf)
+                v.textField = tf
+                NSLayoutConstraint.activate([
+                    tf.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 6),
+                    tf.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -6),
+                    tf.bottomAnchor.constraint(equalTo: v.bottomAnchor, constant: -3)
+                ])
+                return v
+            }()
+            cell.textField?.stringValue = title
+            return cell
+
+        case .recentFile(let url):
+            let cellID = NSUserInterfaceItemIdentifier("RecentFileCell")
+            let cell = (tableView.makeView(withIdentifier: cellID, owner: nil) as? NSTableCellView) ?? {
+                let v = NSTableCellView()
+                v.identifier = cellID
+                let img = NSImageView()
+                img.image = NSImage(systemSymbolName: "clock", accessibilityDescription: nil)
+                img.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .regular)
+                img.contentTintColor = .secondaryLabelColor
+                img.translatesAutoresizingMaskIntoConstraints = false
+
                 let title = NSTextField(labelWithString: "")
-                title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+                title.font = NSFont.systemFont(ofSize: 12.5, weight: .medium)
                 title.textColor = .labelColor
                 title.lineBreakMode = .byTruncatingMiddle
+
                 let sub = NSTextField(labelWithString: "")
-                sub.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-                sub.textColor = .secondaryLabelColor
-                sub.lineBreakMode = .byTruncatingTail
+                sub.font = NSFont.systemFont(ofSize: 10.5, weight: .regular)
+                sub.textColor = .tertiaryLabelColor
+                sub.lineBreakMode = .byTruncatingMiddle
+                sub.tag = 2
+
                 let stack = NSStackView(views: [title, sub])
                 stack.orientation = .vertical
                 stack.alignment = .leading
-                stack.spacing = 1
+                stack.spacing = 0
                 stack.translatesAutoresizingMaskIntoConstraints = false
+
+                v.addSubview(img)
                 v.addSubview(stack)
+                v.imageView = img
                 v.textField = title
-                title.tag = 1
-                sub.tag = 2
                 NSLayoutConstraint.activate([
-                    stack.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 6),
+                    img.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 4),
+                    img.centerYAnchor.constraint(equalTo: v.centerYAnchor),
+                    img.widthAnchor.constraint(equalToConstant: 16),
+                    stack.leadingAnchor.constraint(equalTo: img.trailingAnchor, constant: 6),
                     stack.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -6),
                     stack.centerYAnchor.constraint(equalTo: v.centerYAnchor)
                 ])
                 return v
             }()
-            cell.textField?.stringValue = "\(hit.relativePath):\(hit.lineNumber)"
+            cell.textField?.stringValue = url.lastPathComponent
             if let sub = cell.viewWithTag(2) as? NSTextField {
-                sub.stringValue = hit.snippet
+                sub.stringValue = url.deletingLastPathComponent().lastPathComponent
             }
             return cell
-        } else {
-            let url = allFiles[row]
+
+        case .folderFile(let url):
             let cellID = NSUserInterfaceItemIdentifier("FileCell")
             let cell = (tableView.makeView(withIdentifier: cellID, owner: nil) as? NSTableCellView) ?? {
                 let v = NSTableCellView()
@@ -286,19 +382,54 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
                 cell.textField?.stringValue = url.lastPathComponent
             }
             return cell
+
+        case .searchHit(let hit):
+            let cellID = NSUserInterfaceItemIdentifier("SearchHitCell")
+            let cell = (tableView.makeView(withIdentifier: cellID, owner: nil) as? NSTableCellView) ?? {
+                let v = NSTableCellView()
+                v.identifier = cellID
+                let title = NSTextField(labelWithString: "")
+                title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+                title.textColor = .labelColor
+                title.lineBreakMode = .byTruncatingMiddle
+                let sub = NSTextField(labelWithString: "")
+                sub.font = NSFont.systemFont(ofSize: 11, weight: .regular)
+                sub.textColor = .secondaryLabelColor
+                sub.lineBreakMode = .byTruncatingTail
+                let stack = NSStackView(views: [title, sub])
+                stack.orientation = .vertical
+                stack.alignment = .leading
+                stack.spacing = 1
+                stack.translatesAutoresizingMaskIntoConstraints = false
+                v.addSubview(stack)
+                v.textField = title
+                title.tag = 1
+                sub.tag = 2
+                NSLayoutConstraint.activate([
+                    stack.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 6),
+                    stack.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -6),
+                    stack.centerYAnchor.constraint(equalTo: v.centerYAnchor)
+                ])
+                return v
+            }()
+            cell.textField?.stringValue = "\(hit.relativePath):\(hit.lineNumber)"
+            if let sub = cell.viewWithTag(2) as? NSTextField {
+                sub.stringValue = hit.snippet
+            }
+            return cell
         }
     }
 
     @objc private func handleRowAction() {
         let row = tableView.selectedRow
-        guard row >= 0 else { return }
-        if isShowingSearch {
-            guard row < searchHits.count else { return }
-            let hit = searchHits[row]
+        guard row >= 0, row < rows.count else { return }
+        switch rows[row] {
+        case .header:
+            break
+        case .recentFile(let url), .folderFile(let url):
+            delegate?.sidebar(self, didSelectFile: url, jumpToByte: nil)
+        case .searchHit(let hit):
             delegate?.sidebar(self, didSelectFile: hit.fileURL, jumpToByte: hit.byte)
-        } else {
-            guard row < allFiles.count else { return }
-            delegate?.sidebar(self, didSelectFile: allFiles[row], jumpToByte: nil)
         }
     }
 }

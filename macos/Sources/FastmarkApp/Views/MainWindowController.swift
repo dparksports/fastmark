@@ -19,6 +19,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private var lastSavedBlockIndex: Int = -1
     private var isRestoringAnchor: Bool = false
     var onWindowWillClose: (() -> Void)?
+    var onSessionChanged: (() -> Void)?
+
+    var currentFileURL: URL? { currentDocument?.url }
 
     var hasDocumentOrFolder: Bool {
         currentDocument != nil || currentFolderURL != nil
@@ -63,6 +66,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         }
         splitVC.documentVC.onOpenFile = { [weak self] in self?.promptOpenFile() }
         splitVC.documentVC.onOpenFolder = { [weak self] in self?.promptOpenFolder() }
+        splitVC.documentVC.onSelectRecent = { [weak self] url in self?.openURL(url) }
         splitVC.documentVC.onDropURL = { [weak self] url in self?.handleDroppedURL(url) }
 
         contentViewController = splitVC
@@ -133,6 +137,8 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
                     self.lastSavedBlockIndex = -1
                     self.isRestoringAnchor = true
                     AppSettings.shared.lastFileURL = url
+                    AppSettings.shared.addRecentFile(url)
+                    self.onSessionChanged?()
                     self.fileWatcher.watch(url)
                     let resolvedAnchor = anchorByte ?? AppSettings.shared.readingByte(for: url)
                     self.splitVC.documentVC.setDocument(doc, anchorByte: resolvedAnchor)

@@ -3,10 +3,20 @@ import AppKit
 final class EmptyStateView: NSView {
     var onOpenFile: (() -> Void)?
     var onOpenFolder: (() -> Void)?
+    var onSelectRecent: ((URL) -> Void)?
+
+    private let recentStack = NSStackView()
+    private let recentHeader = NSTextField(labelWithString: "RECENT")
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setup()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(refreshRecentFiles),
+            name: AppSettings.didChangeNotification,
+            object: nil
+        )
     }
 
     required init?(coder: NSCoder) {
@@ -17,11 +27,11 @@ final class EmptyStateView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let isDark = AppPalette.isDark(effectiveAppearance)
         let top = isDark
-            ? NSColor(srgbRed: 0.251, green: 0.259, blue: 0.302, alpha: 1.0).cgColor // #40424D
-            : NSColor(srgbRed: 0.988, green: 0.984, blue: 0.949, alpha: 1.0).cgColor // #FCFBF2
+            ? NSColor(srgbRed: 0.251, green: 0.259, blue: 0.302, alpha: 1.0).cgColor
+            : NSColor(srgbRed: 0.988, green: 0.984, blue: 0.949, alpha: 1.0).cgColor
         let bottom = isDark
-            ? NSColor(srgbRed: 0.122, green: 0.129, blue: 0.149, alpha: 1.0).cgColor // #1F2126
-            : NSColor(srgbRed: 0.929, green: 0.914, blue: 0.871, alpha: 1.0).cgColor // #EDE9DE
+            ? NSColor(srgbRed: 0.122, green: 0.129, blue: 0.149, alpha: 1.0).cgColor
+            : NSColor(srgbRed: 0.929, green: 0.914, blue: 0.871, alpha: 1.0).cgColor
 
         if let grad = CGGradient(
             colorsSpace: CGColorSpaceCreateDeviceRGB(),
@@ -72,20 +82,60 @@ final class EmptyStateView: NSView {
         buttonRow.orientation = .horizontal
         buttonRow.spacing = 12
 
-        let stack = NSStackView(views: [icon, title, subtitle, buttonRow])
+        recentHeader.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+        recentHeader.textColor = AppPalette.textTertiary
+        recentHeader.alignment = .center
+
+        recentStack.orientation = .vertical
+        recentStack.alignment = .centerX
+        recentStack.spacing = 4
+
+        let stack = NSStackView(views: [icon, title, subtitle, buttonRow, recentHeader, recentStack])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 14
         stack.setCustomSpacing(6, after: title)
         stack.setCustomSpacing(20, after: subtitle)
+        stack.setCustomSpacing(22, after: buttonRow)
+        stack.setCustomSpacing(6, after: recentHeader)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(stack)
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -16),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -12),
             stack.widthAnchor.constraint(lessThanOrEqualToConstant: 460)
         ])
+
+        refreshRecentFiles()
+    }
+
+    @objc func refreshRecentFiles() {
+        recentStack.arrangedSubviews.forEach {
+            recentStack.removeArrangedSubview($0)
+            $0.removeFromSuperview()
+        }
+        let recents = Array(AppSettings.shared.recentFileURLs.prefix(5))
+        recentHeader.isHidden = recents.isEmpty
+        recentStack.isHidden = recents.isEmpty
+
+        for (idx, url) in recents.enumerated() {
+            let folder = url.deletingLastPathComponent().lastPathComponent
+            let btn = NSButton(title: "\(url.lastPathComponent) — \(folder)", target: self, action: #selector(handleRecentClick(_:)))
+            btn.bezelStyle = .accessoryBarAction
+            btn.isBordered = false
+            btn.font = NSFont.systemFont(ofSize: 12.5, weight: .medium)
+            btn.contentTintColor = AppPalette.textSecondary
+            btn.tag = idx
+            btn.toolTip = url.path
+            recentStack.addArrangedSubview(btn)
+        }
+    }
+
+    @objc private func handleRecentClick(_ sender: NSButton) {
+        let recents = Array(AppSettings.shared.recentFileURLs.prefix(5))
+        guard sender.tag >= 0, sender.tag < recents.count else { return }
+        onSelectRecent?(recents[sender.tag])
     }
 
     @objc private func handleOpenFile() {

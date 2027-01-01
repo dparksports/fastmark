@@ -26,6 +26,8 @@ final class AppSettings {
         static let lastFile = "state.lastFile"
         static let showSidebar = "ui.showSidebar"
         static let showOutline = "ui.showOutline"
+        static let recentFiles = "state.recentFiles"
+        static let sessionFiles = "state.sessionFiles"
     }
 
     var zoom: CGFloat {
@@ -73,6 +75,53 @@ final class AppSettings {
     var lastFileURL: URL? {
         get { defaults.string(forKey: Key.lastFile).map { URL(fileURLWithPath: $0) } }
         set { defaults.set(newValue?.path, forKey: Key.lastFile) }
+    }
+
+    var recentFileURLs: [URL] {
+        let paths = defaults.stringArray(forKey: Key.recentFiles) ?? []
+        return paths.compactMap { path -> URL? in
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            return URL(fileURLWithPath: path)
+        }
+    }
+
+    func addRecentFile(_ url: URL) {
+        let resolved = url.resolvingSymlinksInPath().standardizedFileURL
+        var paths = defaults.stringArray(forKey: Key.recentFiles) ?? []
+        paths.removeAll { URL(fileURLWithPath: $0).resolvingSymlinksInPath().standardizedFileURL == resolved }
+        paths.insert(url.path, at: 0)
+        if paths.count > 25 {
+            paths = Array(paths.prefix(25))
+        }
+        defaults.set(paths, forKey: Key.recentFiles)
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        postChange()
+    }
+
+    func clearRecentFiles() {
+        defaults.removeObject(forKey: Key.recentFiles)
+        NSDocumentController.shared.clearRecentDocuments(nil)
+        postChange()
+    }
+
+    var openSessionFileURLs: [URL] {
+        let paths = defaults.stringArray(forKey: Key.sessionFiles) ?? []
+        return paths.compactMap { path -> URL? in
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            return URL(fileURLWithPath: path)
+        }
+    }
+
+    func setOpenSessionFiles(_ urls: [URL]) {
+        var seen: Set<URL> = []
+        var paths: [String] = []
+        for url in urls {
+            let key = url.resolvingSymlinksInPath().standardizedFileURL
+            if seen.insert(key).inserted {
+                paths.append(url.path)
+            }
+        }
+        defaults.set(paths, forKey: Key.sessionFiles)
     }
 
     func readingByte(for url: URL) -> UInt32? {
